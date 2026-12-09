@@ -13,11 +13,11 @@ Il progetto si costruisce in fasi:
 | Fase | Contenuto | Stato |
 |---|---|---|
 | 1 | Clock, 4 sequencer, insiemi di note A/B, voce **Pad** a wavetable, mixer, layout Rack/Orbit, controller | fatto |
-| 2 | Voce **Drone** (2 oscillatori + slew) e voce **Noise** (rumore filtrato aperto da gate) | da fare |
+| 2 | Voce **Drone** (2 oscillatori + slew) e voce **Noise** (rumore filtrato aperto da gate) | fatto |
 | 3 | Voci **Rings**, **Clouds**, **Plaits** (vb.mi), note e inviluppi stile Marbles/Stages | da fare |
 | 4 | **Verb** (plate di Dattorro in gen~), **Delay**, compressore sul master, registrazione | da fare |
 
-Le strisce del mixer delle voci non ancora costruite ci sono già, ma sono mute.
+Le strisce del mixer delle voci non ancora costruite ci sono già, ma sono mute. Le voci partono a −6 dB per lasciare spazio sul master.
 
 ## Requisiti
 
@@ -71,6 +71,18 @@ Quattro oscillatori a wavetable (la wavetable "Basic" della patch VCV, 4 forme d
 
 Manopole: Cutoff, Reso, LFO Depth, LFO Rate, Wave (posizione di base nella wavetable), Attack, Release, Pan.
 
+### Voce Drone (fase 2)
+
+Due oscillatori molto gravi (note di base C1 e C2) che seguono una sequenza di 8 valori presa dalla patch VCV, letta dalle due voci a 4 passi di distanza. Avanza ogni 2 × Step battiti, ed è quantizzata con lo stesso insieme di note degli accordi. Il primo oscillatore ha una forma "even" (fondamentale più ottava); il secondo passa a ciclo per even, triangolo, dente di sega e quadra, guidato da un LFO lento. Poi glide sulle note, panorama stereo e un passa-basso per canale con il taglio mosso da un random walk.
+
+Manopole: Transpose (semitoni), Glide, Detune (cent del secondo oscillatore), Morph (velocità del ciclo di forme), Cutoff, Reso, Mix (primo ↔ secondo oscillatore), Spread (larghezza stereo).
+
+### Voce Noise (fase 2)
+
+Tre rumori (bianco, rosa, viola), ognuno in un passa-banda a 4 poli con la frequenza mossa da un random walk. Due inviluppi percussivi li aprono a ottavi, seguendo i due pattern di 8 passi della patch VCV (con accenti): l'inviluppo A apre il primo strato, il B il secondo, il più alto dei due il terzo.
+
+Manopole: Density (probabilità che un colpo suoni), Decay, Band 1, Band 2, Band 3 (frequenze dei passa-banda), Q, Walk (escursione dei random walk), Width (larghezza stereo).
+
 ## Controller
 
 ### Roto-Control
@@ -108,9 +120,9 @@ Riga in alto: Play, Swap, BPM −, BPM +, Rack, Orbit.
 | Percorso | Contenuto |
 |---|---|
 | `patchers/Cex_AutoGen_001.maxpat` | patch principale (generata) |
-| `patchers/ag_pad.gendsp` | voce Pad in gen~ (generata da `code/ag_pad.genexpr`) |
+| `patchers/ag_pad.gendsp`, `ag_drone.gendsp`, `ag_noise.gendsp` | voci in gen~ (generate da `code/ag_*.genexpr`) |
 | `patchers/ag_mitest.maxpat` | prova di caricamento degli external vb.mi |
-| `code/ag_engine.js` | motore: clock, 4 sequencer, insiemi di note, random walk |
+| `code/ag_engine.js` | motore: clock, 4 sequencer, insiemi di note, random walk, note del Drone, colpi del Noise |
 | `code/ag_layout.js` | switch dei layout Rack/Orbit e manopole della voce selezionata |
 | `code/ag_mix.js` | logica di mute e solo |
 | `code/ag_orbit.js`, `code/ag_keys.js` | viste v8ui: anelli dei sequencer, tastiera delle note |

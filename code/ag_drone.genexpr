@@ -1,0 +1,87 @@
+// ag_drone.genexpr - Cex_AutoGen_001
+// Voce Drone (dalla patch VCV: 2 Befaco EvenVCO molto gravi -> SlewLimiter sul pitch, il secondo VCO passa per
+// Pulsars che sfuma tra le sue forme d'onda guidato da un LFO lento, Mix4, filtro Feline modulato da random walk).
+// VCO 1 = forma "even" (fondamentale + ottava), a sinistra; VCO 2 = even -> triangolo -> dente di sega -> quadra
+// in morphing, a destra; Spread allarga o stringe il panorama. Ogni canale ha il suo passa-basso a 2 poli.
+// Parametri: d1, d2 note MIDI (dal motore), glide s, detune cent (VCO 2), morph Hz (LFO del Pulsars),
+// cut Hz, res 0..0.95, mix 0 = solo VCO 1 .. 1 = solo VCO 2, spread 0..1, level 0..1.
+
+Param d1(26);
+Param d2(38);
+Param glide(0.7, min=0.01, max=10);
+Param detune(7, min=0, max=50);
+Param morph(0.235, min=0.005, max=5);
+Param cut(600, min=30, max=8000);
+Param res(0.3, min=0, max=0.95);
+Param mix(0.5, min=0, max=1);
+Param spread(0.6, min=0, max=1);
+Param level(0.6, min=0, max=1);
+History p1(26);
+History p2(38);
+History za1(0);
+History zb1(0);
+History za2(0);
+History zb2(0);
+History wc1(0);
+History wt1(0);
+History ws1(0);
+
+// glide sulle note (SlewLimiter)
+kg = 1 - exp(-4 / (glide * samplerate));
+p1 = p1 + (d1 - p1) * kg;
+p2 = p2 + (d2 - p2) * kg;
+ph1 = phasor(mtof(p1));
+ph2 = phasor(mtof(p2) * pow(2, detune / 1200));
+
+// VCO 1: even
+o1 = sin(twopi * ph1) * 0.7 + sin(2 * twopi * ph1) * 0.3;
+
+// VCO 2: quattro forme sfumate dal LFO (Pulsars)
+ev2 = sin(twopi * ph2) * 0.7 + sin(2 * twopi * ph2) * 0.3;
+tr2 = 1 - 4 * abs(ph2 - 0.5);
+sw2 = 2 * ph2 - 1;
+sq2 = (ph2 < 0.5) * 2 - 1;
+m = (cycle(morph) * 0.5 + 0.5) * 3;
+w0 = clip(1 - abs(m), 0, 1);
+w1 = clip(1 - abs(m - 1), 0, 1);
+w2 = clip(1 - abs(m - 2), 0, 1);
+w3 = clip(1 - abs(m - 3), 0, 1);
+o2 = (ev2 * w0 + tr2 * w1 + sw2 * w2 + sq2 * w3) * 0.7;
+
+a = o1 * (1 - mix);
+b = o2 * mix;
+inL = a * (0.5 + spread * 0.5) + b * (0.5 - spread * 0.5);
+inR = b * (0.5 + spread * 0.5) + a * (0.5 - spread * 0.5);
+
+// passa-basso (Feline) con random walk sul taglio
+wc1 = wc1 + 1;
+if (wc1 > samplerate * 1.3) {
+	wc1 = 0;
+	wt1 = noise();
+}
+ws1 = ws1 + (wt1 - ws1) * 0.00003;
+fc = clip(cut * pow(2, ws1 * 1.5), 20, samplerate * 0.45);
+g = tan(pi * fc / samplerate);
+k = 2 - 2 * res;
+a11 = 1 / (1 + g * (g + k));
+a21 = g * a11;
+a31 = g * a21;
+v31 = inL - zb1;
+v11 = a11 * za1 + a21 * v31;
+v21 = zb1 + a21 * za1 + a31 * v31;
+za1 = 2 * v11 - za1;
+zb1 = 2 * v21 - zb1;
+lp1 = v21;
+bp1 = v11;
+a12 = 1 / (1 + g * (g + k));
+a22 = g * a12;
+a32 = g * a22;
+v32 = inR - zb2;
+v12 = a12 * za2 + a22 * v32;
+v22 = zb2 + a22 * za2 + a32 * v32;
+za2 = 2 * v12 - za2;
+zb2 = 2 * v22 - zb2;
+lp2 = v22;
+bp2 = v12;
+out1 = lp1 * level;
+out2 = lp2 * level;

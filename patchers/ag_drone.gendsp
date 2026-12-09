@@ -1,0 +1,134 @@
+{
+	"patcher": {
+		"fileversion": 1,
+		"appversion": {
+			"major": 9,
+			"minor": 0,
+			"revision": 0,
+			"architecture": "x64",
+			"modernui": 1
+		},
+		"classnamespace": "dsp.gen",
+		"rect": [
+			100,
+			100,
+			820,
+			800
+		],
+		"default_fontsize": 12,
+		"gridsize": [
+			15,
+			15
+		],
+		"boxes": [
+			{
+				"box": {
+					"id": "obj-1",
+					"maxclass": "codebox",
+					"code": "// ag_drone.genexpr - Cex_AutoGen_001\n// Voce Drone (dalla patch VCV: 2 Befaco EvenVCO molto gravi -> SlewLimiter sul pitch, il secondo VCO passa per\n// Pulsars che sfuma tra le sue forme d'onda guidato da un LFO lento, Mix4, filtro Feline modulato da random walk).\n// VCO 1 = forma \"even\" (fondamentale + ottava), a sinistra; VCO 2 = even -> triangolo -> dente di sega -> quadra\n// in morphing, a destra; Spread allarga o stringe il panorama. Ogni canale ha il suo passa-basso a 2 poli.\n// Parametri: d1, d2 note MIDI (dal motore), glide s, detune cent (VCO 2), morph Hz (LFO del Pulsars),\n// cut Hz, res 0..0.95, mix 0 = solo VCO 1 .. 1 = solo VCO 2, spread 0..1, level 0..1.\n\nParam d1(26);\nParam d2(38);\nParam glide(0.7, min=0.01, max=10);\nParam detune(7, min=0, max=50);\nParam morph(0.235, min=0.005, max=5);\nParam cut(600, min=30, max=8000);\nParam res(0.3, min=0, max=0.95);\nParam mix(0.5, min=0, max=1);\nParam spread(0.6, min=0, max=1);\nParam level(0.6, min=0, max=1);\nHistory p1(26);\nHistory p2(38);\nHistory za1(0);\nHistory zb1(0);\nHistory za2(0);\nHistory zb2(0);\nHistory wc1(0);\nHistory wt1(0);\nHistory ws1(0);\n\n// glide sulle note (SlewLimiter)\nkg = 1 - exp(-4 / (glide * samplerate));\np1 = p1 + (d1 - p1) * kg;\np2 = p2 + (d2 - p2) * kg;\nph1 = phasor(mtof(p1));\nph2 = phasor(mtof(p2) * pow(2, detune / 1200));\n\n// VCO 1: even\no1 = sin(twopi * ph1) * 0.7 + sin(2 * twopi * ph1) * 0.3;\n\n// VCO 2: quattro forme sfumate dal LFO (Pulsars)\nev2 = sin(twopi * ph2) * 0.7 + sin(2 * twopi * ph2) * 0.3;\ntr2 = 1 - 4 * abs(ph2 - 0.5);\nsw2 = 2 * ph2 - 1;\nsq2 = (ph2 < 0.5) * 2 - 1;\nm = (cycle(morph) * 0.5 + 0.5) * 3;\nw0 = clip(1 - abs(m), 0, 1);\nw1 = clip(1 - abs(m - 1), 0, 1);\nw2 = clip(1 - abs(m - 2), 0, 1);\nw3 = clip(1 - abs(m - 3), 0, 1);\no2 = (ev2 * w0 + tr2 * w1 + sw2 * w2 + sq2 * w3) * 0.7;\n\na = o1 * (1 - mix);\nb = o2 * mix;\ninL = a * (0.5 + spread * 0.5) + b * (0.5 - spread * 0.5);\ninR = b * (0.5 + spread * 0.5) + a * (0.5 - spread * 0.5);\n\n// passa-basso (Feline) con random walk sul taglio\nwc1 = wc1 + 1;\nif (wc1 > samplerate * 1.3) {\n\twc1 = 0;\n\twt1 = noise();\n}\nws1 = ws1 + (wt1 - ws1) * 0.00003;\nfc = clip(cut * pow(2, ws1 * 1.5), 20, samplerate * 0.45);\ng = tan(pi * fc / samplerate);\nk = 2 - 2 * res;\na11 = 1 / (1 + g * (g + k));\na21 = g * a11;\na31 = g * a21;\nv31 = inL - zb1;\nv11 = a11 * za1 + a21 * v31;\nv21 = zb1 + a21 * za1 + a31 * v31;\nza1 = 2 * v11 - za1;\nzb1 = 2 * v21 - zb1;\nlp1 = v21;\nbp1 = v11;\na12 = 1 / (1 + g * (g + k));\na22 = g * a12;\na32 = g * a22;\nv32 = inR - zb2;\nv12 = a12 * za2 + a22 * v32;\nv22 = zb2 + a22 * za2 + a32 * v32;\nza2 = 2 * v12 - za2;\nzb2 = 2 * v22 - zb2;\nlp2 = v22;\nbp2 = v12;\nout1 = lp1 * level;\nout2 = lp2 * level;\n",
+					"fontface": 0,
+					"fontname": "<Monospaced>",
+					"fontsize": 12,
+					"numinlets": 1,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						""
+					],
+					"patching_rect": [
+						20,
+						60,
+						760,
+						640
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-2",
+					"maxclass": "newobj",
+					"text": "in 1",
+					"numinlets": 0,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						20,
+						20,
+						30,
+						22
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-3",
+					"maxclass": "newobj",
+					"text": "out 1",
+					"numinlets": 1,
+					"numoutlets": 0,
+					"patching_rect": [
+						20,
+						720,
+						40,
+						22
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-4",
+					"maxclass": "newobj",
+					"text": "out 2",
+					"numinlets": 1,
+					"numoutlets": 0,
+					"patching_rect": [
+						140,
+						720,
+						40,
+						22
+					]
+				}
+			}
+		],
+		"lines": [
+			{
+				"patchline": {
+					"source": [
+						"obj-2",
+						0
+					],
+					"destination": [
+						"obj-1",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"source": [
+						"obj-1",
+						0
+					],
+					"destination": [
+						"obj-3",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"source": [
+						"obj-1",
+						1
+					],
+					"destination": [
+						"obj-4",
+						0
+					]
+				}
+			}
+		]
+	}
+}

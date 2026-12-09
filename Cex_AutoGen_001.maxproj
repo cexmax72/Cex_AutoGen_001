@@ -57,6 +57,14 @@
 			"ag_launchpad.js": {
 				"kind": "javascript",
 				"local": 1
+			},
+			"ag_drone.gendsp": {
+				"kind": "gendsp",
+				"local": 1
+			},
+			"ag_noise.gendsp": {
+				"kind": "gendsp",
+				"local": 1
 			}
 		},
 		"data": {

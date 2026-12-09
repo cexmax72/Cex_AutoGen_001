@@ -1,0 +1,168 @@
+// ag_noise.genexpr - Cex_AutoGen_001
+// Voce Noise (dalla patch VCV: Befaco Noise Plethora -> 3 Bogaudio LVCF passa-banda a 4 poli con la frequenza
+// mossa da 3 random walk -> HexmixVCA aperto da 2 inviluppi Rampage battuti dai pattern dei Mex).
+// Tre strati: rumore bianco, rosa e viola, ognuno in un passa-banda a 4 poli (due a 2 poli in serie).
+// Lo strato 1 lo apre l'inviluppo A, il 2 l'inviluppo B, il 3 il più alto dei due. Panorama: 1 sinistra,
+// 2 centro, 3 destra, allargati da width.
+// Parametri: ta, tb contatori dei colpi (cambia = colpo) e la, lb loro livelli (dal motore), decay s,
+// f1 f2 f3 Hz, q 0.5..20, walk 0..1 (escursione dei random walk), width 0..1, level 0..1.
+
+Param ta(0);
+Param tb(0);
+Param la(1, min=0, max=1);
+Param lb(1, min=0, max=1);
+Param decay(0.25, min=0.01, max=4);
+Param f1(300, min=40, max=15000);
+Param f2(1200, min=40, max=15000);
+Param f3(5000, min=40, max=15000);
+Param q(4, min=0.5, max=20);
+Param walk(0.5, min=0, max=1);
+Param width(0.7, min=0, max=1);
+Param level(0.5, min=0, max=1);
+History lta(0);
+History ltb(0);
+History ea(0);
+History eb(0);
+History pk(0);
+History vi(0);
+History za1(0);
+History zb1(0);
+History za2(0);
+History zb2(0);
+History za3(0);
+History zb3(0);
+History za4(0);
+History zb4(0);
+History za5(0);
+History zb5(0);
+History za6(0);
+History zb6(0);
+History wc1(0);
+History wt1(0);
+History ws1(0);
+History wc2(0);
+History wt2(0);
+History ws2(0);
+History wc3(0);
+History wt3(0);
+History ws3(0);
+
+// inviluppi: attacco istantaneo, decadimento esponenziale
+kd = exp(-4 / (decay * samplerate));
+ea = ea * kd;
+eb = eb * kd;
+if (ta != lta) {
+	ea = la;
+}
+if (tb != ltb) {
+	eb = lb;
+}
+lta = ta;
+ltb = tb;
+ec = max(ea, eb);
+
+// tre colori di rumore
+wn = noise();
+pk = pk + (wn - pk) * 0.08;
+n2 = pk * 3;
+n3 = (wn - vi) * 0.5;
+vi = wn;
+
+kq = 1 / q;
+
+// strato 1
+wc1 = wc1 + 1;
+if (wc1 > samplerate * 0.9) {
+	wc1 = 0;
+	wt1 = noise();
+}
+ws1 = ws1 + (wt1 - ws1) * 0.00003;
+fc1 = clip(f1 * pow(2, ws1 * walk * 2), 30, samplerate * 0.45);
+g1 = tan(pi * fc1 / samplerate);
+a11 = 1 / (1 + g1 * (g1 + kq));
+a21 = g1 * a11;
+a31 = g1 * a21;
+v31 = wn - zb1;
+v11 = a11 * za1 + a21 * v31;
+v21 = zb1 + a21 * za1 + a31 * v31;
+za1 = 2 * v11 - za1;
+zb1 = 2 * v21 - zb1;
+lp1 = v21;
+bp1 = v11;
+a12 = 1 / (1 + g1 * (g1 + kq));
+a22 = g1 * a12;
+a32 = g1 * a22;
+v32 = bp1 - zb2;
+v12 = a12 * za2 + a22 * v32;
+v22 = zb2 + a22 * za2 + a32 * v32;
+za2 = 2 * v12 - za2;
+zb2 = 2 * v22 - zb2;
+lp2 = v22;
+bp2 = v12;
+y1 = bp2 * ea;
+
+// strato 2
+wc2 = wc2 + 1;
+if (wc2 > samplerate * 1.4) {
+	wc2 = 0;
+	wt2 = noise();
+}
+ws2 = ws2 + (wt2 - ws2) * 0.00003;
+fc2 = clip(f2 * pow(2, ws2 * walk * 2), 30, samplerate * 0.45);
+g2 = tan(pi * fc2 / samplerate);
+a13 = 1 / (1 + g2 * (g2 + kq));
+a23 = g2 * a13;
+a33 = g2 * a23;
+v33 = n2 - zb3;
+v13 = a13 * za3 + a23 * v33;
+v23 = zb3 + a23 * za3 + a33 * v33;
+za3 = 2 * v13 - za3;
+zb3 = 2 * v23 - zb3;
+lp3 = v23;
+bp3 = v13;
+a14 = 1 / (1 + g2 * (g2 + kq));
+a24 = g2 * a14;
+a34 = g2 * a24;
+v34 = bp3 - zb4;
+v14 = a14 * za4 + a24 * v34;
+v24 = zb4 + a24 * za4 + a34 * v34;
+za4 = 2 * v14 - za4;
+zb4 = 2 * v24 - zb4;
+lp4 = v24;
+bp4 = v14;
+y2 = bp4 * eb;
+
+// strato 3
+wc3 = wc3 + 1;
+if (wc3 > samplerate * 0.6) {
+	wc3 = 0;
+	wt3 = noise();
+}
+ws3 = ws3 + (wt3 - ws3) * 0.00003;
+fc3 = clip(f3 * pow(2, ws3 * walk * 2), 30, samplerate * 0.45);
+g3 = tan(pi * fc3 / samplerate);
+a15 = 1 / (1 + g3 * (g3 + kq));
+a25 = g3 * a15;
+a35 = g3 * a25;
+v35 = n3 - zb5;
+v15 = a15 * za5 + a25 * v35;
+v25 = zb5 + a25 * za5 + a35 * v35;
+za5 = 2 * v15 - za5;
+zb5 = 2 * v25 - zb5;
+lp5 = v25;
+bp5 = v15;
+a16 = 1 / (1 + g3 * (g3 + kq));
+a26 = g3 * a16;
+a36 = g3 * a26;
+v36 = bp5 - zb6;
+v16 = a16 * za6 + a26 * v36;
+v26 = zb6 + a26 * za6 + a36 * v36;
+za6 = 2 * v16 - za6;
+zb6 = 2 * v26 - zb6;
+lp6 = v26;
+bp6 = v16;
+y3 = bp6 * ec;
+
+y2c = y2 * 0.707;
+out1 = (y1 * (0.5 + width * 0.5) + y2c + y3 * (0.5 - width * 0.5)) * level;
+out2 = (y3 * (0.5 + width * 0.5) + y2c + y1 * (0.5 - width * 0.5)) * level;

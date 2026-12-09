@@ -246,8 +246,30 @@ const VOICE_PARAMS = {
 		['atk', 'Attack', 0.01, 10, 1.5, { float: true, exp: 2 }, 'gen'],
 		['rel', 'Release', 0.05, 20, 4.5, { float: true, exp: 2 }, 'gen'],
 		['pan', 'Pan', 0, 1, 0.35, { float: true }, 'gen']
+	],
+	drone: [
+		['dtrans', 'Transpose', -24, 24, 0, { unit: 7 }, 'eng'],
+		['glide', 'Glide', 0.01, 10, 0.7, { float: true, exp: 2 }, 'gen'],
+		['detune', 'Detune', 0, 50, 7, { float: true }, 'gen'],
+		['morph', 'Morph', 0.005, 5, 0.235, { float: true, unit: 3, exp: 3 }, 'gen'],
+		['cut', 'Cutoff', 30, 8000, 600, { float: true, unit: 3, exp: 3 }, 'gen'],
+		['res', 'Reso', 0, 0.95, 0.3, { float: true }, 'gen'],
+		['mix', 'Mix', 0, 1, 0.5, { float: true }, 'gen'],
+		['spread', 'Spread', 0, 1, 0.6, { float: true }, 'gen']
+	],
+	noise: [
+		['density', 'Density', 0, 1, 1, { float: true }, 'eng'],
+		['decay', 'Decay', 0.01, 4, 0.25, { float: true, exp: 2 }, 'gen'],
+		['f1', 'Band 1', 40, 15000, 300, { float: true, unit: 3, exp: 3 }, 'gen'],
+		['f2', 'Band 2', 40, 15000, 1200, { float: true, unit: 3, exp: 3 }, 'gen'],
+		['f3', 'Band 3', 40, 15000, 5000, { float: true, unit: 3, exp: 3 }, 'gen'],
+		['q', 'Q', 0.5, 20, 4, { float: true, exp: 2 }, 'gen'],
+		['walk', 'Walk', 0, 1, 0.5, { float: true }, 'gen'],
+		['width', 'Width', 0, 1, 0.7, { float: true }, 'gen']
 	]
 };
+// voci già costruite: canale -> gen~ (gli altri canali per ora sono muti)
+const VOICE_GEN = { pad: 'ag_pad', drone: 'ag_drone', noise: 'ag_noise' };
 const HINTS = {
 	play: 'Start / stop the generative engine (Launchpad: top row, button 1)',
 	bpm: 'Tempo in BPM (Roto-Control Engine bank, knob 1; Launchpad: top row, buttons 3 and 4)',
@@ -378,10 +400,15 @@ function main() {
 	L(P, orb, null, [10, 40, 330, 330]);
 	P.link(eng, 1, orb, 0);
 
-	// ---- voce Pad ----
-	const wt = P.obj('buffer~ ag_wt wavetable_basic.wav', 900, 160);
-	const pad = P.obj('gen~ ag_pad', 900, 260);
-	P.link(eng, 0, pad, 0);
+	// ---- voci: il motore manda "<voce> <parametro> <valore>" ----
+	P.obj('buffer~ ag_wt wavetable_basic.wav', 900, 160);
+	const vr = P.obj('route ' + Object.keys(VOICE_GEN).join(' '), 900, 230);
+	P.link(eng, 0, vr, 0);
+	const gens = {};
+	Object.entries(VOICE_GEN).forEach(([c, g], j) => {
+		gens[c] = P.obj('gen~ ' + g, 900 + j * 100, 260);
+		P.link(vr, j, gens[c], 0);
+	});
 
 	// ---- selezione voce / effetto e manopole della voce ----
 	const focus = P.hint(P.tab('focus', CHLAB, [900, 60, 600, 20], undefined, 0), HINTS.focus);
@@ -398,9 +425,9 @@ function main() {
 			return;
 		}
 		params.forEach(([m, s, lo, hi, init, opts, dest], k) => {
-			const d = P.dial('p_' + c + '_' + (k + 1), s, lo, hi, 1100 + k * 60, 160, undefined, Object.assign({ init }, opts));
+			const d = P.dial('p_' + c + '_' + (k + 1), s, lo, hi, 1100 + k * 60, 160 + v * 120, undefined, Object.assign({ init }, opts));
 			L(P, d, [20 + k * 64, 392, 44, 48], [356 + k * 80, 68, 44, 48], v);
-			pre(m, 1100 + k * 60, 220, d, dest === 'gen' ? pad : eng);
+			pre(m, 1100 + k * 60, 220 + v * 120, d, dest === 'gen' ? gens[c] : eng);
 		});
 	});
 
@@ -413,7 +440,7 @@ function main() {
 		const isVoice = i < 6;
 		L(P, P.panel([x, y + 400, 100, 100]), [xa, 120, 100, 254], null);
 		L(P, P.comment(CHLAB[i], x, y + 520, 66, undefined, { textcolor: GREY }), null, [xb, 244, 66, 18]);
-		const g = P.hint(P.vgain('vol_' + c, CHLAB[i], x, y, undefined, i === 0 ? -6 : 0), CHLAB[i] + ' volume (Roto-Control Mixer bank, knob ' + (i + 1) + ')');
+		const g = P.hint(P.vgain('vol_' + c, CHLAB[i], x, y, undefined, isVoice ? -6 : 0), CHLAB[i] + ' volume (Roto-Control Mixer bank, knob ' + (i + 1) + ')');
 		L(P, g, [xa + 28, 176, 44, 160], [xb + 11, 262, 44, 80]);
 		const mu = P.hint(P.ltext('mute_' + c, 'M', [x, y + 150, 30, 18], undefined, [0.85, 0.3, 0.2, 1]), HINTS.mute);
 		const so = P.hint(P.ltext('solo_' + c, 'S', [x + 34, y + 150, 30, 18], undefined, AMBER), HINTS.solo);
@@ -427,7 +454,7 @@ function main() {
 		P.link(g, 0, mL, 0); P.link(g, 1, mR, 0); P.link(ln, 0, mL, 1); P.link(ln, 0, mR, 1);
 		const bL = P.obj('send~ ag_bus_L', x, y + 330), bR = P.obj('send~ ag_bus_R', x + 50, y + 360);
 		P.link(mL, 0, bL, 0); P.link(mR, 0, bR, 0);
-		if (i === 0) { P.link(pad, 0, g, 0); P.link(pad, 1, g, 1); }
+		if (gens[c]) { P.link(gens[c], 0, g, 0); P.link(gens[c], 1, g, 1); }
 		if (!isVoice) return;
 		[['sa', 'Send A', 'auxa'], ['sb', 'Send B', 'auxb']].forEach(([n, s, bus], j) => {
 			const d = P.hint(P.dial(n + '_' + c, s, 0, 1, x + j * 50, y - 60, undefined, { float: true, init: 0 }), HINTS[n]);
@@ -481,7 +508,7 @@ function main() {
 	P.save('Cex_AutoGen_001.maxpat');
 }
 
-gendsp('ag_pad', 2);
+Object.values(VOICE_GEN).forEach(g => gendsp(g, 2));
 mitest();
 main();
 writeLayoutTable();

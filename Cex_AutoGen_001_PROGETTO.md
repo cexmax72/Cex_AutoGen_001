@@ -30,6 +30,8 @@ Valori dei passi (in volt, ±1 V = ±1 ottava), direzione e passo iniziale presi
 - **Port di Volker Böhm** (vb.mi-dev) per Rings, Clouds, Plaits, Marbles: compilati su Windows con VS 2022 Build Tools. Gli `.mxe64` sono esclusi da git; il README spiega come ricompilarli.
 - **Due layout con switch** (richiesta dell'utente, 09/12/2026): A = Rack (strisce di mixer), B = Orbit (motore al centro). Gli stessi oggetti cambiano `presentation_rect` e `hidden` (script `ag_layout.js`), così valori, preset e controller non cambiano. La tabella delle posizioni la scrive il generatore.
 - **Controller sempre considerati** per il mapping: banchi del Roto-Control con nomi fissi sempre veri (Mixer, Sends, Engine); solo il banco Voice cambia con la selezione, e i nomi veri sono nella patch.
+- **Voce Drone**: la sequenza del Muxlicer (8 valori dei cursori) è letta da due voci a 4 passi di distanza, invece di ricostruire Muxlicer, ABC e Bool; avanza ogni 2 × Step Div (il Muxlicer ha il clock diviso per 2). Base C1 e C2 al posto delle ottave −5 e −3 di EvenVCO, che darebbero 8 e 32 Hz.
+- **Voce Noise**: i pattern dei Mex sono fissi (0 = niente, 1 = colpo, 2 = accento); Density aggiunge casualità. I colori di rumore approssimano le uscite usate del Noise Plethora.
 - **Voce Pad**: 4 oscillatori monofonici invece di un VCO2 polifonico; inviluppi con tempi leggermente diversi per voce, al posto delle 4 rampe di Rampage.
 - **GenExpr**: le funzioni con `History` dentro non compilavano ("function definitions must precede all statements", poi "failed to compile genpatcher"). Le 4 voci ora sono scritte per esteso.
 - Le variabili globali degli script `[v8]` non hanno lo stesso nome di un messaggio (es. `bpmV` e non `bpm`), sennò v8 prova a chiamarle.
@@ -43,3 +45,9 @@ Valori dei passi (in volt, ±1 V = ±1 ottava), direzione e passo iniziale presi
 - Due mockup dell'interfaccia (Rack, Orbit); scelti tutti e due, con switch.
 - Fatti: motore, voce Pad, mixer a 8 canali con mandate, layout A/B, Roto-Control e Launchpad.
 - Provato in Max 9.2.2: console senza errori, il Pad suona fino al master, cambio accordo ogni 8 battiti e insieme ogni 16, selezione voce e switch dei layout funzionano. Launchpad e Roto-Control non provati con l'hardware collegato.
+
+### 09/12/2026 — fase 2
+
+- Voci Drone e Noise in gen~, con note e colpi dal motore. Il motore ora manda `<voce> <parametro> <valore>` e la patch smista con `[route pad drone noise]`.
+- Le voci partono a −6 dB: con tre voci a 0 dB il master era già vicino al massimo.
+- Provato in Max 9.2.2: console senza errori, le tre voci suonano fino al master, le manopole di Drone e Noise compaiono selezionando la voce.
