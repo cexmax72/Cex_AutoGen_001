@@ -1,0 +1,134 @@
+{
+	"patcher": {
+		"fileversion": 1,
+		"appversion": {
+			"major": 9,
+			"minor": 0,
+			"revision": 0,
+			"architecture": "x64",
+			"modernui": 1
+		},
+		"classnamespace": "dsp.gen",
+		"rect": [
+			100,
+			100,
+			820,
+			800
+		],
+		"default_fontsize": 12,
+		"gridsize": [
+			15,
+			15
+		],
+		"boxes": [
+			{
+				"box": {
+					"id": "obj-1",
+					"maxclass": "codebox",
+					"code": "// ag_pad.genexpr - Cex_AutoGen_001\n// Voce Pad: 4 oscillatori a wavetable (VCO2 della patch VCV, wavetable \"Basic\", 4 forme da 1024 campioni),\n// un inviluppo lento per voce riavviato a ogni accordo (le rampe Befaco Rampage della patch VCV), somma,\n// filtro passa-basso a 2 poli con LFO sul taglio (VCF + modulazione), livello e pan.\n// Parametri (messaggi \"<nome> <valore>\" al gen~): n1..n4 note MIDI, trig (cambia = nuovo accordo),\n// pos posizione nella wavetable 0..1, cut Hz, res 0..0.95, lfodepth ottave, lforate Hz, atk s, rel s, pan, level.\n// Le 4 voci sono scritte per esteso (niente funzioni con stato interno).\n\nBuffer wt(\"ag_wt\");\nParam n1(62);\nParam n2(64);\nParam n3(55);\nParam n4(69);\nParam trig(0);\nParam pos(0.69, min=0, max=1);\nParam cut(300, min=20, max=12000);\nParam res(0.25, min=0, max=0.95);\nParam lfodepth(1.5, min=0, max=4);\nParam lforate(0.07, min=0.001, max=5);\nParam atk(1.5, min=0.01, max=10);\nParam rel(4.5, min=0.05, max=20);\nParam pan(0.35, min=0, max=1);\nParam level(0.8, min=0, max=1);\nHistory z1(0);\nHistory z2(0);\nHistory ps(0.69);\nHistory st1(0);\nHistory env1(0);\nHistory tr1(0);\nHistory st2(0);\nHistory env2(0);\nHistory tr2(0);\nHistory st3(0);\nHistory env3(0);\nHistory tr3(0);\nHistory st4(0);\nHistory env4(0);\nHistory tr4(0);\n\n// posizione nella wavetable (lisciata): due forme vicine mescolate\nps = ps + (pos - ps) * 0.0005;\nf = ps * 2.999;\ni0 = floor(f);\nfr = f - i0;\n\n// voce 1: inviluppo (attacco x1, rilascio x1) riavviato quando trig cambia\nif (trig != tr1) {\n\tst1 = 1;\n}\ntr1 = trig;\nka1 = 1 - exp(-4 / (atk * 1 * samplerate));\nkr1 = exp(-4 / (rel * 1 * samplerate));\nif (st1 > 0.5) {\n\tenv1 = env1 + (1.05 - env1) * ka1;\n\tif (env1 >= 1) {\n\t\tenv1 = 1;\n\t\tst1 = 0;\n\t}\n} else {\n\tenv1 = env1 * kr1;\n}\nph1 = phasor(mtof(n1));\nw1a = peek(wt, i0 * 1024 + ph1 * 1023, 0);\nw1b = peek(wt, (i0 + 1) * 1024 + ph1 * 1023, 0);\nv1 = (w1a + (w1b - w1a) * fr) * env1;\n\n// voce 2: inviluppo (attacco x1.3, rilascio x0.8) riavviato quando trig cambia\nif (trig != tr2) {\n\tst2 = 1;\n}\ntr2 = trig;\nka2 = 1 - exp(-4 / (atk * 1.3 * samplerate));\nkr2 = exp(-4 / (rel * 0.8 * samplerate));\nif (st2 > 0.5) {\n\tenv2 = env2 + (1.05 - env2) * ka2;\n\tif (env2 >= 1) {\n\t\tenv2 = 1;\n\t\tst2 = 0;\n\t}\n} else {\n\tenv2 = env2 * kr2;\n}\nph2 = phasor(mtof(n2));\nw2a = peek(wt, i0 * 1024 + ph2 * 1023, 0);\nw2b = peek(wt, (i0 + 1) * 1024 + ph2 * 1023, 0);\nv2 = (w2a + (w2b - w2a) * fr) * env2;\n\n// voce 3: inviluppo (attacco x0.7, rilascio x1.2) riavviato quando trig cambia\nif (trig != tr3) {\n\tst3 = 1;\n}\ntr3 = trig;\nka3 = 1 - exp(-4 / (atk * 0.7 * samplerate));\nkr3 = exp(-4 / (rel * 1.2 * samplerate));\nif (st3 > 0.5) {\n\tenv3 = env3 + (1.05 - env3) * ka3;\n\tif (env3 >= 1) {\n\t\tenv3 = 1;\n\t\tst3 = 0;\n\t}\n} else {\n\tenv3 = env3 * kr3;\n}\nph3 = phasor(mtof(n3));\nw3a = peek(wt, i0 * 1024 + ph3 * 1023, 0);\nw3b = peek(wt, (i0 + 1) * 1024 + ph3 * 1023, 0);\nv3 = (w3a + (w3b - w3a) * fr) * env3;\n\n// voce 4: inviluppo (attacco x1.6, rilascio x1.1) riavviato quando trig cambia\nif (trig != tr4) {\n\tst4 = 1;\n}\ntr4 = trig;\nka4 = 1 - exp(-4 / (atk * 1.6 * samplerate));\nkr4 = exp(-4 / (rel * 1.1 * samplerate));\nif (st4 > 0.5) {\n\tenv4 = env4 + (1.05 - env4) * ka4;\n\tif (env4 >= 1) {\n\t\tenv4 = 1;\n\t\tst4 = 0;\n\t}\n} else {\n\tenv4 = env4 * kr4;\n}\nph4 = phasor(mtof(n4));\nw4a = peek(wt, i0 * 1024 + ph4 * 1023, 0);\nw4b = peek(wt, (i0 + 1) * 1024 + ph4 * 1023, 0);\nv4 = (w4a + (w4b - w4a) * fr) * env4;\n\nsum = (v1 + v2 + v3 + v4) * 0.3;\n\n// filtro passa-basso a 2 poli (state variable, forma TPT) con LFO sul taglio\nfc = clip(cut * pow(2, cycle(lforate) * lfodepth), 20, samplerate * 0.45);\ng = tan(pi * fc / samplerate);\nk = 2 - 2 * res;\na1 = 1 / (1 + g * (g + k));\na2 = g * a1;\na3 = g * a2;\nv3x = sum - z2;\ny1 = a1 * z1 + a2 * v3x;\ny2 = z2 + a2 * z1 + a3 * v3x;\nz1 = 2 * y1 - z1;\nz2 = 2 * y2 - z2;\ny = y2 * level;\nout1 = y * cos(pan * halfpi);\nout2 = y * sin(pan * halfpi);\n",
+					"fontface": 0,
+					"fontname": "<Monospaced>",
+					"fontsize": 12,
+					"numinlets": 1,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						""
+					],
+					"patching_rect": [
+						20,
+						60,
+						760,
+						640
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-2",
+					"maxclass": "newobj",
+					"text": "in 1",
+					"numinlets": 0,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						20,
+						20,
+						30,
+						22
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-3",
+					"maxclass": "newobj",
+					"text": "out 1",
+					"numinlets": 1,
+					"numoutlets": 0,
+					"patching_rect": [
+						20,
+						720,
+						40,
+						22
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-4",
+					"maxclass": "newobj",
+					"text": "out 2",
+					"numinlets": 1,
+					"numoutlets": 0,
+					"patching_rect": [
+						140,
+						720,
+						40,
+						22
+					]
+				}
+			}
+		],
+		"lines": [
+			{
+				"patchline": {
+					"source": [
+						"obj-2",
+						0
+					],
+					"destination": [
+						"obj-1",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"source": [
+						"obj-1",
+						0
+					],
+					"destination": [
+						"obj-3",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"source": [
+						"obj-1",
+						1
+					],
+					"destination": [
+						"obj-4",
+						0
+					]
+				}
+			}
+		]
+	}
+}

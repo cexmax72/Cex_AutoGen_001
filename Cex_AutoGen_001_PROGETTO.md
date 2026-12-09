@@ -1,0 +1,45 @@
+# Cex_AutoGen_001 — documento di progetto
+
+Diario e decisioni del progetto. Per l'uso vedi `README.md`.
+
+## Origine: la patch VCV
+
+`regenera_patch.vcv` (VCV Rack 2.0.6): 83 moduli, 191 cavi, clock Impromptu Clocked a 114 BPM, mixer MindMeld MixMaster a 16 canali con AuxExpander (aux A → Valley Plateau, aux B → MSM DualDelay), master → Bogaudio Pressor → uscita audio e VCV Recorder.
+
+| Catena VCV | In Max | Fase |
+|---|---|---|
+| Clocked → 4 Bogaudio AddrSeq (2, 7, 5, 4 passi) → Octave −1/+1 → Merge → 2 Quantizer (D E G A, C F G A) → SequentialSwitch → VCO2 poly (wavetable "Basic") → VCA (Rampage) → VCF | `ag_engine.js` + `ag_pad.gendsp` (voce Pad) | 1 |
+| 2 EvenVCO + SlewLimiter + Pulsars → Mix4 | voce Drone | 2 |
+| Noise → 3 LVCF → HexmixVCA aperto da Rampage / Muxlicer / Mex | voce Noise | 2 |
+| Mono → Shelves → Rings (poly 2, Marbles per le note, Stages per gli inviluppi) → Veils → Plateau | voce Rings con `vb.mi.rngs~` | 3 |
+| Shelves → Clouds (blend mode 2) → Feline | voce Clouds con `vb.mi.clds~` | 3 |
+| Plaits (modello 0) → PolyLPG → VCA → Delay | voce Plaits con `vb.mi.plts~` | 3 |
+| Plateau, DualDelay, Pressor, Recorder | Verb (Dattorro in gen~), Delay, Comp, registrazione | 4 |
+| 3 Bogaudio Walk, 4 LLFO, Blinds, ABC | random walk e LFO nelle voci | 1-3 |
+
+### Tempi del clock
+
+Dal sorgente di Clocked (`ClockedCommon.hpp`, tabella `ratioValues`): l'uscita clk1 (manopola −9) divide per 8, clk2 (−17) divide per 16. Quindi i sequencer avanzano ogni 8 battiti e l'insieme di note cambia ogni 16 battiti. In Max: **Step Div = 8**, **Chord Div = 16**.
+
+### Sequencer
+
+Valori dei passi (in volt, ±1 V = ±1 ottava), direzione e passo iniziale presi dai parametri dei quattro AddrSeq. Il secondo e il quarto hanno passi da 7 e 4, il terzo è un'ottava sotto, il quarto un'ottava sopra. La quantizzazione sceglie la nota accesa più vicina (a parità, quella sotto).
+
+## Decisioni
+
+- **Port di Volker Böhm** (vb.mi-dev) per Rings, Clouds, Plaits, Marbles: compilati su Windows con VS 2022 Build Tools. Gli `.mxe64` sono esclusi da git; il README spiega come ricompilarli.
+- **Due layout con switch** (richiesta dell'utente, 09/12/2026): A = Rack (strisce di mixer), B = Orbit (motore al centro). Gli stessi oggetti cambiano `presentation_rect` e `hidden` (script `ag_layout.js`), così valori, preset e controller non cambiano. La tabella delle posizioni la scrive il generatore.
+- **Controller sempre considerati** per il mapping: banchi del Roto-Control con nomi fissi sempre veri (Mixer, Sends, Engine); solo il banco Voice cambia con la selezione, e i nomi veri sono nella patch.
+- **Voce Pad**: 4 oscillatori monofonici invece di un VCO2 polifonico; inviluppi con tempi leggermente diversi per voce, al posto delle 4 rampe di Rampage.
+- **GenExpr**: le funzioni con `History` dentro non compilavano ("function definitions must precede all statements", poi "failed to compile genpatcher"). Le 4 voci ora sono scritte per esteso.
+- Le variabili globali degli script `[v8]` non hanno lo stesso nome di un messaggio (es. `bpmV` e non `bpm`), sennò v8 prova a chiamarle.
+
+## Diario
+
+### 09/12/2026 — fase 1
+
+- Analisi della patch VCV ed estrazione della wavetable.
+- Compilati `vb.mi.rngs~`, `vb.mi.clds~`, `vb.mi.plts~`, `vb.mi.mrbls~` (vb.mi-dev cd3a5c9): si caricano in Max 9.2.2.
+- Due mockup dell'interfaccia (Rack, Orbit); scelti tutti e due, con switch.
+- Fatti: motore, voce Pad, mixer a 8 canali con mandate, layout A/B, Roto-Control e Launchpad.
+- Provato in Max 9.2.2: console senza errori, il Pad suona fino al master, cambio accordo ogni 8 battiti e insieme ogni 16, selezione voce e switch dei layout funzionano. Launchpad e Roto-Control non provati con l'hardware collegato.

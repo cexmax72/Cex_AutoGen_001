@@ -1,0 +1,146 @@
+// ag_pad.genexpr - Cex_AutoGen_001
+// Voce Pad: 4 oscillatori a wavetable (VCO2 della patch VCV, wavetable "Basic", 4 forme da 1024 campioni),
+// un inviluppo lento per voce riavviato a ogni accordo (le rampe Befaco Rampage della patch VCV), somma,
+// filtro passa-basso a 2 poli con LFO sul taglio (VCF + modulazione), livello e pan.
+// Parametri (messaggi "<nome> <valore>" al gen~): n1..n4 note MIDI, trig (cambia = nuovo accordo),
+// pos posizione nella wavetable 0..1, cut Hz, res 0..0.95, lfodepth ottave, lforate Hz, atk s, rel s, pan, level.
+// Le 4 voci sono scritte per esteso (niente funzioni con stato interno).
+
+Buffer wt("ag_wt");
+Param n1(62);
+Param n2(64);
+Param n3(55);
+Param n4(69);
+Param trig(0);
+Param pos(0.69, min=0, max=1);
+Param cut(300, min=20, max=12000);
+Param res(0.25, min=0, max=0.95);
+Param lfodepth(1.5, min=0, max=4);
+Param lforate(0.07, min=0.001, max=5);
+Param atk(1.5, min=0.01, max=10);
+Param rel(4.5, min=0.05, max=20);
+Param pan(0.35, min=0, max=1);
+Param level(0.8, min=0, max=1);
+History z1(0);
+History z2(0);
+History ps(0.69);
+History st1(0);
+History env1(0);
+History tr1(0);
+History st2(0);
+History env2(0);
+History tr2(0);
+History st3(0);
+History env3(0);
+History tr3(0);
+History st4(0);
+History env4(0);
+History tr4(0);
+
+// posizione nella wavetable (lisciata): due forme vicine mescolate
+ps = ps + (pos - ps) * 0.0005;
+f = ps * 2.999;
+i0 = floor(f);
+fr = f - i0;
+
+// voce 1: inviluppo (attacco x1, rilascio x1) riavviato quando trig cambia
+if (trig != tr1) {
+	st1 = 1;
+}
+tr1 = trig;
+ka1 = 1 - exp(-4 / (atk * 1 * samplerate));
+kr1 = exp(-4 / (rel * 1 * samplerate));
+if (st1 > 0.5) {
+	env1 = env1 + (1.05 - env1) * ka1;
+	if (env1 >= 1) {
+		env1 = 1;
+		st1 = 0;
+	}
+} else {
+	env1 = env1 * kr1;
+}
+ph1 = phasor(mtof(n1));
+w1a = peek(wt, i0 * 1024 + ph1 * 1023, 0);
+w1b = peek(wt, (i0 + 1) * 1024 + ph1 * 1023, 0);
+v1 = (w1a + (w1b - w1a) * fr) * env1;
+
+// voce 2: inviluppo (attacco x1.3, rilascio x0.8) riavviato quando trig cambia
+if (trig != tr2) {
+	st2 = 1;
+}
+tr2 = trig;
+ka2 = 1 - exp(-4 / (atk * 1.3 * samplerate));
+kr2 = exp(-4 / (rel * 0.8 * samplerate));
+if (st2 > 0.5) {
+	env2 = env2 + (1.05 - env2) * ka2;
+	if (env2 >= 1) {
+		env2 = 1;
+		st2 = 0;
+	}
+} else {
+	env2 = env2 * kr2;
+}
+ph2 = phasor(mtof(n2));
+w2a = peek(wt, i0 * 1024 + ph2 * 1023, 0);
+w2b = peek(wt, (i0 + 1) * 1024 + ph2 * 1023, 0);
+v2 = (w2a + (w2b - w2a) * fr) * env2;
+
+// voce 3: inviluppo (attacco x0.7, rilascio x1.2) riavviato quando trig cambia
+if (trig != tr3) {
+	st3 = 1;
+}
+tr3 = trig;
+ka3 = 1 - exp(-4 / (atk * 0.7 * samplerate));
+kr3 = exp(-4 / (rel * 1.2 * samplerate));
+if (st3 > 0.5) {
+	env3 = env3 + (1.05 - env3) * ka3;
+	if (env3 >= 1) {
+		env3 = 1;
+		st3 = 0;
+	}
+} else {
+	env3 = env3 * kr3;
+}
+ph3 = phasor(mtof(n3));
+w3a = peek(wt, i0 * 1024 + ph3 * 1023, 0);
+w3b = peek(wt, (i0 + 1) * 1024 + ph3 * 1023, 0);
+v3 = (w3a + (w3b - w3a) * fr) * env3;
+
+// voce 4: inviluppo (attacco x1.6, rilascio x1.1) riavviato quando trig cambia
+if (trig != tr4) {
+	st4 = 1;
+}
+tr4 = trig;
+ka4 = 1 - exp(-4 / (atk * 1.6 * samplerate));
+kr4 = exp(-4 / (rel * 1.1 * samplerate));
+if (st4 > 0.5) {
+	env4 = env4 + (1.05 - env4) * ka4;
+	if (env4 >= 1) {
+		env4 = 1;
+		st4 = 0;
+	}
+} else {
+	env4 = env4 * kr4;
+}
+ph4 = phasor(mtof(n4));
+w4a = peek(wt, i0 * 1024 + ph4 * 1023, 0);
+w4b = peek(wt, (i0 + 1) * 1024 + ph4 * 1023, 0);
+v4 = (w4a + (w4b - w4a) * fr) * env4;
+
+sum = (v1 + v2 + v3 + v4) * 0.3;
+
+// filtro passa-basso a 2 poli (state variable, forma TPT) con LFO sul taglio
+fc = clip(cut * pow(2, cycle(lforate) * lfodepth), 20, samplerate * 0.45);
+g = tan(pi * fc / samplerate);
+k = 2 - 2 * res;
+a1 = 1 / (1 + g * (g + k));
+a2 = g * a1;
+a3 = g * a2;
+v3x = sum - z2;
+y1 = a1 * z1 + a2 * v3x;
+y2 = z2 + a2 * z1 + a3 * v3x;
+z1 = 2 * y1 - z1;
+z2 = 2 * y2 - z2;
+y = y2 * level;
+out1 = y * cos(pan * halfpi);
+out2 = y * sin(pan * halfpi);
