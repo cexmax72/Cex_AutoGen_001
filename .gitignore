@@ -1,7 +1,7 @@
 Thumbs.db
 desktop.ini
 .DS_Store
-# port Mutable Instruments compilati in locale (vedi README, "Installare gli external")
+# port Mutable Instruments: vanno nel package locale Documenti/Max 9/Packages/vb.mi (vedi README)
 externals/*.mxe64
 # file di aiuto dei port vb.mi (si copiano da vb.mi-dev/help, vedi README)
 help/

@@ -40,7 +40,7 @@
 				"box": {
 					"maxclass": "newobj",
 					"text": "vb.mi.rngs~",
-					"numinlets": 7,
+					"numinlets": 8,
 					"numoutlets": 2,
 					"outlettype": [
 						"signal",
@@ -59,12 +59,11 @@
 				"box": {
 					"maxclass": "newobj",
 					"text": "vb.mi.clds~",
-					"numinlets": 5,
-					"numoutlets": 3,
+					"numinlets": 10,
+					"numoutlets": 2,
 					"outlettype": [
 						"signal",
-						"signal",
-						""
+						"signal"
 					],
 					"patching_rect": [
 						160,
@@ -79,7 +78,7 @@
 				"box": {
 					"maxclass": "newobj",
 					"text": "vb.mi.plts~",
-					"numinlets": 7,
+					"numinlets": 8,
 					"numoutlets": 3,
 					"outlettype": [
 						"signal",

@@ -21,7 +21,7 @@ function io(text) {
 		't': [1, nargs], 'delay': [2, 1], 'buffer~': [1, 2], 'midiin': [1, 1], 'midiout': [1, 0],
 		'line~': [2, 2, [S, 'bang']], '*~': [2, 1, [S]], 'send~': [1, 0], 'receive~': [1, 1, [S]],
 		'gen~': [1, 2, [S, S]], 'dac~': [2, 0], 'thispatcher': [1, 2],
-		'vb.mi.rngs~': [7, 2, [S, S]], 'vb.mi.clds~': [5, 3, [S, S, '']], 'vb.mi.plts~': [7, 3, [S, S, '']],
+		'vb.mi.rngs~': [8, 2, [S, S]], 'vb.mi.clds~': [10, 2, [S, S]], 'vb.mi.plts~': [8, 3, [S, S, '']],
 		'vb.mi.mrbls~': [6, 7, [S, S, S, S, S, S, '']]
 	};
 	if (c === 'v8') {
@@ -268,8 +268,31 @@ const VOICE_PARAMS = {
 		['width', 'Width', 0, 1, 0.7, { float: true }, 'gen']
 	]
 };
+const F = (m, s, init, dest = 'gen') => [m, s, 0, 1, init, { float: true }, dest];
+VOICE_PARAMS.rings = [
+	['note', 'Note', 12, 72, 42, { unit: 8 }, 'gen'],
+	['model', 'Model', 0, 5, 0, { enum: ['Modal', 'Sympathetic', 'String', 'FM Voice', 'Symp Quant', 'String Verb'] }, 'gen'],
+	F('r_struct', 'Structure', 0.5, 'eng'), F('r_bright', 'Brightness', 0.633, 'eng'),
+	F('r_damp', 'Damping', 0.589, 'eng'), F('r_pos', 'Position', 0.765, 'eng'),
+	F('r_mod', 'Motion', 0.3, 'eng'), F('r_trem', 'Tremolo', 0.3, 'eng')
+];
+VOICE_PARAMS.clouds = [
+	F('c_pos', 'Position', 0.5, 'eng'), F('size', 'Size', 0.38),
+	['pitch', 'Pitch', -24, 24, 0, { unit: 7 }, 'gen'],
+	F('density', 'Density', 0.7), F('texture', 'Texture', 0.45),
+	F('feedback', 'Feedback', 0.3), F('reverb', 'Reverb', 0.3), F('c_walk', 'Walk', 0.5, 'eng')
+];
+VOICE_PARAMS.plaits = [
+	['engine', 'Model', 0, 23, 0, { enum: ['VA', 'Waveshape', 'FM', 'Formant', 'Harmonic', 'Wavetable', 'Chord', 'Speech',
+		'Swarm', 'Noise', 'Particle', 'String', 'Modal', 'Kick', 'Snare', 'Hihat', 'VA Filter', 'Phase Dist',
+		'6-op FM 1', '6-op FM 2', '6-op FM 3', 'Terrain', 'Strings', 'Chiptune'] }, 'gen'],
+	F('harmonics', 'Harmonics', 0.5), F('timbre', 'Timbre', 0.464), F('p_morph', 'Morph', 0.708, 'eng'),
+	F('decay', 'Decay', 0.5), F('lpg_colour', 'Colour', 0.5),
+	['p_oct', 'Octave', -2, 2, -1, {}, 'eng'], F('p_bias', 'Bias', 0.5, 'eng')
+];
 // voci già costruite: canale -> gen~ (gli altri canali per ora sono muti)
 const VOICE_GEN = { pad: 'ag_pad', drone: 'ag_drone', noise: 'ag_noise' };
+const VB = ['rings', 'clouds', 'plaits'];   // voci con i port vb.mi (fase 3)
 const HINTS = {
 	play: 'Start / stop the generative engine (Launchpad: top row, button 1)',
 	bpm: 'Tempo in BPM (Roto-Control Engine bank, knob 1; Launchpad: top row, buttons 3 and 4)',
@@ -402,13 +425,57 @@ function main() {
 
 	// ---- voci: il motore manda "<voce> <parametro> <valore>" ----
 	P.obj('buffer~ ag_wt wavetable_basic.wav', 900, 160);
-	const vr = P.obj('route ' + Object.keys(VOICE_GEN).join(' '), 900, 230);
+	const vr = P.obj('route ' + Object.keys(VOICE_GEN).concat(VB).join(' '), 900, 230);
 	P.link(eng, 0, vr, 0);
 	const gens = {};
 	Object.entries(VOICE_GEN).forEach(([c, g], j) => {
 		gens[c] = P.obj('gen~ ' + g, 900 + j * 100, 260);
 		P.link(vr, j, gens[c], 0);
 	});
+	const NG = Object.keys(VOICE_GEN).length;
+	const vin = {}, vout = {};          // ingresso dei messaggi e uscite stereo delle voci vb.mi
+	const padL = gens.pad, lb3 = P.obj('loadbang', 1600, 20);
+	const init = (text, x, y, to, inl = 0) => { const m = P.msg(text, x, y); P.link(lb3, 0, m, 0); P.link(m, 0, to, inl); };
+	const pulse = (from, fo, x, y) => { const m = P.msg('1, 0 5', x, y), l = P.obj('line~', x, y + 30); P.link(from, fo, m, 0); P.link(m, 0, l, 0); return l; };
+	// Rings: risuona sul Pad (eccitatore esterno), strum da Marbles, tremolo (Veils)
+	{
+		const x = 1600, y = 100;
+		const inp = P.obj('*~ 0.5', x, y), rng = P.obj('vb.mi.rngs~', x, y + 120), rr = P.obj('route strum amp', x + 200, y);
+		P.link(padL, 0, inp, 0); P.link(padL, 1, inp, 0); P.link(inp, 0, rng, 0);
+		P.link(vr, NG, rr, 0);
+		P.link(pulse(rr, 0, x + 200, y + 30), 0, rng, 7);
+		const am = P.msg('$1 100', x + 300, y + 30), al = P.obj('line~', x + 300, y + 60);
+		P.link(rr, 1, am, 0); P.link(am, 0, al, 0);
+		P.link(rr, 2, rng, 0);
+		const tL = P.obj('*~', x, y + 160), tR = P.obj('*~', x + 60, y + 160);
+		P.link(rng, 0, tL, 0); P.link(rng, 1, tR, 0); P.link(al, 0, tL, 1); P.link(al, 0, tR, 1);
+		init('polyphony 2', x + 400, y, rng); init('1', x + 460, y, rng, 0); init('1', x + 500, y, rng, 7);
+		vin.rings = rr; vout.rings = [tL, 0, tR, 0];
+	}
+	// Clouds: granulare sul Pad, solo segnale elaborato
+	{
+		const x = 1600, y = 400;
+		const cl = P.obj('vb.mi.clds~', x, y + 60);
+		P.link(padL, 0, cl, 0); P.link(padL, 1, cl, 1); P.link(vr, NG + 1, cl, 0);
+		init('drywet 1', x + 200, y, cl); init('spread 0.8', x + 280, y, cl); init('in_gain 0.5', x + 380, y, cl);
+		vin.clouds = cl; vout.clouds = [cl, 0, cl, 1];
+	}
+	// Plaits: 4 voci sulle note dell'accordo, trigger da Marbles, LPG interno
+	{
+		const x = 1600, y = 600;
+		const pr = P.obj('route trig n1 n2 n3 n4', x, y);
+		P.link(vr, NG + 2, pr, 0);
+		const tr = pulse(pr, 0, x, y + 30);
+		const sum = P.obj('*~ 0.25', x, y + 220);
+		for (let k = 0; k < 4; k++) {
+			const pl = P.obj('vb.mi.plts~', x + k * 130, y + 160);
+			const pn = P.obj('prepend note', x + 100 + k * 90, y + 100);
+			P.link(pr, k + 1, pn, 0); P.link(pn, 0, pl, 0); P.link(pr, 5, pl, 0);
+			P.link(tr, 0, pl, 6); P.link(pl, 0, sum, 0);
+			init('1', x + 600 + k * 30, y, pl, 6);
+		}
+		vin.plaits = pr; vout.plaits = [sum, 0, sum, 0];
+	}
 
 	// ---- selezione voce / effetto e manopole della voce ----
 	const focus = P.hint(P.tab('focus', CHLAB, [900, 60, 600, 20], undefined, 0), HINTS.focus);
@@ -427,7 +494,7 @@ function main() {
 		params.forEach(([m, s, lo, hi, init, opts, dest], k) => {
 			const d = P.dial('p_' + c + '_' + (k + 1), s, lo, hi, 1100 + k * 60, 160 + v * 120, undefined, Object.assign({ init }, opts));
 			L(P, d, [20 + k * 64, 392, 44, 48], [356 + k * 80, 68, 44, 48], v);
-			pre(m, 1100 + k * 60, 220 + v * 120, d, dest === 'gen' ? gens[c] : eng);
+			pre(m, 1100 + k * 60, 220 + v * 120, d, dest === 'gen' ? (gens[c] || vin[c]) : eng);
 		});
 	});
 
@@ -455,6 +522,7 @@ function main() {
 		const bL = P.obj('send~ ag_bus_L', x, y + 330), bR = P.obj('send~ ag_bus_R', x + 50, y + 360);
 		P.link(mL, 0, bL, 0); P.link(mR, 0, bR, 0);
 		if (gens[c]) { P.link(gens[c], 0, g, 0); P.link(gens[c], 1, g, 1); }
+		if (vout[c]) { P.link(vout[c][0], vout[c][1], g, 0); P.link(vout[c][2], vout[c][3], g, 1); }
 		if (!isVoice) return;
 		[['sa', 'Send A', 'auxa'], ['sb', 'Send B', 'auxb']].forEach(([n, s, bus], j) => {
 			const d = P.hint(P.dial(n + '_' + c, s, 0, 1, x + j * 50, y - 60, undefined, { float: true, init: 0 }), HINTS[n]);

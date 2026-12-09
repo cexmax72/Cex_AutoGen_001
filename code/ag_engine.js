@@ -21,6 +21,15 @@
 //   pad n1..n4 <midi>, pad trig <n>, pad pos <0..1>
 //   drone d1 | d2 <midi>
 //   noise ta | tb <n> (colpo), noise la | lb <0..1> (livello del colpo)
+//   rings strum, rings amp <0..1>, rings structure | brightness | damping | position <0..1>
+//   clouds position <0..1>
+//   plaits n1..n4 <midi>, plaits morph <0..1>, plaits trig
+// Fase 3, dalla patch VCV: Marbles (modo T complementare, a ottavi) a ogni ottavo sceglie a caso
+// Rings (strum) o Plaits (trigger, con un nuovo valore Y sul morph); 4 inviluppi di Stages in loop
+// muovono structure, brightness, damping e position di Rings; un LFO lento (Veils) fa il tremolo di
+// Rings; un random walk sposta la position di Clouds.
+// Messaggi in più all'inlet 0 (dalle manopole): r_struct, r_bright, r_damp, r_pos, r_mod, r_trem,
+//   c_pos, c_walk, p_morph, p_oct, p_bias
 // Outlet 1: verso l'interfaccia (postxt, chordtxt, seq <i> <passo> <passi>, set <0|1>, sets <24 valori>,
 //           beat <battito nel passo> <battiti per passo>)
 // Outlet 2: verso il metro (interval <ms>, 0/1)
@@ -53,6 +62,12 @@ const sets = [
 let bpmV = 114, playing = false, tick = 0, stepDiv = 8, chordDiv = 16, active = 0;
 let count = 0, trigc = 0, waveV = 0.69, walkDepth = 1, walkRate = 0.278, w = 0, rangeV = 1;
 let chord = [62, 64, 55, 69];
+// fase 3: valori di base delle manopole e stato delle modulazioni
+const R = { r_struct: 0.5, r_bright: 0.633, r_damp: 0.589, r_pos: 0.765, r_mod: 0.3, r_trem: 0.3,
+	c_pos: 0.5, c_walk: 0.5, p_morph: 0.708, p_oct: -1, p_bias: 0.5 };
+const STAGES_HZ = [0.05, 0.071, 0.039, 0.02];     // giri al secondo dei 4 inviluppi in loop
+const stPh = [0, 0.25, 0.5, 0.75];
+let trem = 0, cw = 0;
 let droneStep = 0, dTrans = 0, densityV = 1, cntA = 0, cntB = 0;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -80,8 +95,23 @@ function makeChord() {
 	chord = SEQ.map((s, i) => quantize(60 + 12 * (s.v[stepOf(i)] * rangeV + s.oct), sets[active]));
 	chord.forEach((n, i) => outlet(0, "pad", "n" + (i + 1), n));
 	outlet(0, "pad", "trig", ++trigc);
+	chord.forEach((n, i) => outlet(0, "plaits", "n" + (i + 1), n + 12 * R.p_oct));
 	SEQ.forEach((s, i) => outlet(1, "seq", i, stepOf(i), s.steps));
 	outlet(1, "chordtxt", "Set " + "AB"[active] + " · " + chord.map(noteName).join(" "));
+}
+// Stages, Veils e il walk di Clouds (a ogni sedicesimo)
+function modulate() {
+	const dt = 60 / bpmV / 4;
+	const names = ["structure", "brightness", "damping", "position"], base = [R.r_struct, R.r_bright, R.r_damp, R.r_pos];
+	for (let i = 0; i < 4; i++) {
+		stPh[i] = (stPh[i] + STAGES_HZ[i] * dt) % 1;
+		const env = 1 - Math.abs(2 * stPh[i] - 1);           // rampa su e giù
+		outlet(0, "rings", names[i], clamp(base[i] + (env - 0.5) * R.r_mod, 0, 1));
+	}
+	trem = (trem + 0.13 * dt) % 1;
+	outlet(0, "rings", "amp", 1 - R.r_trem * (0.5 + 0.5 * Math.sin(2 * Math.PI * trem)));
+	cw = clamp(cw + (Math.random() * 2 - 1) * 0.04, -1, 1);
+	outlet(0, "clouds", "position", clamp(R.c_pos + cw * R.c_walk * 0.4, 0, 1));
 }
 function makeDrone() {
 	DRONE_BASE.forEach((b, i) => {
@@ -117,6 +147,14 @@ function bang() {
 		if (MEX_A[e] && Math.random() < densityV) { outlet(0, "noise", "la", MEX_A[e] === 2 ? 1 : 0.6); outlet(0, "noise", "ta", ++cntA); }
 		if (MEX_B[e] && Math.random() < densityV) { outlet(0, "noise", "lb", MEX_B[e] === 2 ? 1 : 0.6); outlet(0, "noise", "tb", ++cntB); }
 	}
+	// Marbles: a ogni ottavo Rings o Plaits
+	if (tick % 2 === 0) {
+		if (Math.random() < R.p_bias) {
+			outlet(0, "plaits", "morph", clamp(R.p_morph + (Math.random() - 0.5) * 0.4, 0, 1));
+			outlet(0, "plaits", "trig");
+		} else outlet(0, "rings", "strum");
+	}
+	modulate();
 	outlet(0, "pad", "pos", clamp(waveV + w * walkDepth * 0.3, 0, 1));
 	tick++;
 }
@@ -155,6 +193,7 @@ function anything() {
 	if (messagename === "bpm") bpm_(a[0]);
 	else if (messagename === "wave") waveV = clamp(+a[0], 0, 1);
 	else if (messagename === "range") range_(a[0]);
+	else if (messagename in R) { R[messagename] = +a[0]; if (messagename === "p_oct") makeChord(); }
 	else post("ag_engine: unknown message " + messagename + "\n");
 }
 function loadbang() { sendTiming(); sendSets(); makeChord(); makeDrone(); posText(); }
