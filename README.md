@@ -1,6 +1,6 @@
 # Cex_AutoGen_001
 
-Patch generativa in **Max 9** (Cycling '74), ricostruita a partire da una patch di VCV Rack 2 (`regenera_patch.vcv`, 83 moduli e 191 cavi). Suona da sola. Un clock a 114 BPM fa avanzare quattro sequencer, e gli accordi passano tra due insiemi di note. Sei voci finiscono in un mixer a 8 canali: wavetable, drone, rumore e tre moduli di Mutable Instruments (Rings, Clouds, Plaits).
+Patch generativa in **Max 9** (Cycling '74), ricostruita a partire da una patch di VCV Rack 2 (`regenera_patch.vcv`, 83 moduli e 191 cavi). Suona da sola. Un clock a 114 BPM fa avanzare quattro sequencer, e gli accordi passano tra due insiemi di note. Sei voci finiscono in un mixer a 8 canali: wavetable, drone, rumore e tre moduli di Mutable Instruments (Rings, Clouds, Plaits). Due mandate vanno a un riverbero plate e a un delay a tempo; sul master ci sono un compressore e la registrazione su file.
 
 Le voci di Mutable Instruments usano i port per Max di **Volker Böhm** ([vb.mi-dev](https://github.com/v7b1/vb.mi-dev)), compilati per Windows (vedi [Installare gli external vb.mi](#installare-gli-external-vbmi)). L'interfaccia è in inglese ed è pensata per due controller: **Novation Launchpad Mini MK3** e **Melbourne Instruments Roto-Control**.
 
@@ -8,19 +8,19 @@ Le voci di Mutable Instruments usano i port per Max di **Volker Böhm** ([vb.mi-
 
 ## Stato del progetto
 
-Il progetto si costruisce in quattro fasi. Ultimo aggiornamento: 09/12/2026.
+Il progetto si costruisce in quattro fasi, tutte fatte. Ultimo aggiornamento: 10/12/2026.
 
 | Fase | Contenuto | Stato |
 |---|---|---|
 | 1 | Clock, 4 sequencer, insiemi di note A/B, voce **Pad** a wavetable, mixer, layout Rack/Orbit, Roto-Control e Launchpad | fatto, provato in Max |
 | 2 | Voce **Drone** (2 oscillatori gravi con morphing) e voce **Noise** (tre rumori filtrati a ritmo) | fatto, provato in Max |
 | 3 | Voci **Rings**, **Clouds** e **Plaits** con i port vb.mi; logica di Marbles e Stages nel motore | fatto, provato in Max |
-| 4 | **Verb** (plate di Dattorro in gen~), **Delay**, compressore sul master, registrazione | da fare |
+| 4 | **Verb** (plate di Dattorro in gen~), **Delay** a tempo, compressore sul master, registrazione | fatto, provato in Max |
 
 Cosa funziona oggi:
 
-- Tutte e sei le voci suonano fino al master. La console di Max non dà errori e la CPU è intorno al 5-6% (Max 9.2.2, Windows 11).
-- I canali Verb e Delay del mixer e le manopole Send A/B ci sono già, ma restano muti fino alla fase 4.
+- Tutte e sei le voci, il Verb e il Delay suonano fino al master. La console di Max non dà errori e la CPU è intorno al 7-8% (Max 9.2.2, Windows 11).
+- Il pulsante **Rec** registra il master: provato, il file è un WAV stereo a 24 bit.
 - Il codice dei controller c'è, ma Launchpad e Roto-Control non sono ancora stati provati con l'hardware collegato.
 
 ## Come funziona
@@ -36,8 +36,11 @@ flowchart LR
   pad -- audio --> rings
   pad -- audio --> clouds[Clouds]
   pad & drone & noise & rings & clouds & plaits --> mix[Mixer 8 canali]
-  mix -. Send A/B, fase 4 .-> fx[Verb / Delay]
-  mix --> master[Master] --> out[Uscita audio]
+  mix -- Send A --> verb[Verb plate]
+  mix -- Send B --> dly[Delay]
+  verb & dly --> mix
+  mix --> comp[Compressore] --> master[Master] --> out[Uscita audio]
+  master --> rec[Rec: file WAV]
 ```
 
 Ogni sedicesimo, il motore (`code/ag_engine.js`):
@@ -92,7 +95,7 @@ I due layout usano **gli stessi controlli**: lo switch cambia solo posizione e v
 
 ### Intestazione (uguale nei due layout)
 
-Play, BPM, posizione (battuta e battito), insieme di note attivo con le quattro note dell'accordo, audio on/off, switch **Rack / Orbit**.
+Play, BPM, posizione (battuta e battito), insieme di note attivo con le quattro note dell'accordo, **Rec**, audio on/off, switch **Rack / Orbit**.
 
 ### Layout A: Rack
 
@@ -105,7 +108,7 @@ Play, BPM, posizione (battuta e battito), insieme di note attivo con le quattro 
   - **Swap set**: cambia insieme subito;
   - le manopole **Walk Rate** e **Walk Depth** (random walk sulla wavetable) e **Range** (escursione dei sequencer in ottave).
 - **Tab Pad … Delay**: scelgono la voce mostrata nel pannello in basso e sul banco Voice del Roto-Control.
-- **Strisce**: una per canale, con Send A (al Verb), Send B (al Delay), volume, Mute e Solo. A destra il Master.
+- **Strisce**: una per canale, con Send A (al Verb), Send B (al Delay), volume, Mute e Solo. A destra il Master con la manopola **Comp**.
 - **Pannello in basso**: le 8 manopole della voce selezionata.
 
 ### Layout B: Orbit
@@ -115,7 +118,7 @@ Play, BPM, posizione (battuta e battito), insieme di note attivo con le quattro 
 - **A sinistra**: i quattro sequencer come anelli concentrici (2, 7, 5 e 4 passi), con il passo corrente evidenziato. Al centro l'accordo e l'insieme attivo.
 - **A destra**:
   - la selezione della voce e le sue 8 manopole;
-  - la tastiera delle note con Step, Chord, Swap e le manopole del random walk;
+  - la tastiera delle note con Step, Chord, Swap, le manopole del random walk e **Comp**;
   - sotto, un mixer compatto con volume, Mute e Solo.
 
 Le mandate si regolano dal layout Rack o dal Roto-Control.
@@ -210,9 +213,51 @@ Quattro `vb.mi.plts~`, uno per nota dell'accordo, con il filtro LPG interno. A o
 | Octave | ottava rispetto all'accordo |
 | Bias | probabilità che a ogni ottavo suoni Plaits invece di Rings |
 
+## Effetti
+
+Si scelgono con i tab **Verb** e **Delay**, come le voci: le loro 8 manopole compaiono nel pannello in basso e nel banco Voice del Roto-Control.
+
+### Verb
+
+Plate di Jon Dattorro ("Effect Design, Part 1", 1997) scritto in gen~ (`code/ag_verb.genexpr`), al posto dei due Plateau della patch VCV. Riceve la mandata A. L'ingresso stereo è sommato in mono, poi passa per predelay, un filtro di banda e quattro allpass di diffusione. Il "tank" ha due rami incrociati, con un allpass modulato, damping e decay in ognuno; le uscite stereo sono le prese originali di Dattorro.
+
+| Manopola | Cosa fa |
+|---|---|
+| Size | grandezza della stanza (scala le lunghezze dei ritardi da 0.4x a 1.6x) |
+| Decay | tempo di decadimento |
+| Predelay | ritardo prima del riverbero (ms) |
+| Damping | passa-basso nel tank: più basso = coda più scura |
+| Tone | passa-basso in ingresso |
+| Diffusion | diffusione dell'ingresso: bassa = attacchi più distinti |
+| Mod | modulazione degli allpass del tank: toglie la metallicità |
+| Width | larghezza stereo |
+
+### Delay
+
+Delay stereo a tempo in gen~ (`code/ag_delay.genexpr`), al posto del Delay dedicato a Plaits della patch VCV. Riceve la mandata B; il tempo segue il BPM.
+
+| Manopola | Cosa fa |
+|---|---|
+| Time | 1/16, 1/8, 1/8 puntato, 1/4, 1/4 puntato, 1/2, 1 battuta |
+| Feedback | quante ripetizioni |
+| Tone, Low Cut | passa-basso e passa-alto nel feedback |
+| Ping-Pong | quanto le ripetizioni passano da un canale all'altro |
+| Offset | ritardo in più sul canale destro |
+| Wow | modulazione lenta del tempo, stile nastro |
+| Drive | saturazione morbida nel feedback |
+
+### Compressore e registrazione
+
+- **Comp** (sul master, banco Engine del Roto-Control, manopola 7): una sola manopola. A 0 è spento; salendo scendono la soglia (fino a −30 dB) e sale il rapporto (fino a 6:1), con compensazione del guadagno. Attacco 10 ms, rilascio 150 ms. In fondo un limitatore morbido tiene il segnale sotto −1 dBFS.
+- **Rec**: registra il master (dopo il volume) in `recordings/AutoGen_<data>_<ora>.wav`, WAV stereo a 24 bit. Un clic avvia, un altro ferma. I file registrati sono esclusi da git.
+
 ## Mixer
 
-Otto canali stereo: Pad, Drone, Noise, Rings, Clouds, Plaits, Verb, Delay. Ogni canale ha volume, Mute e Solo; le sei voci hanno anche Send A (al Verb) e Send B (al Delay). Le voci partono a −6 dB per lasciare spazio sul master. Verb e Delay arrivano con la fase 4.
+Otto canali stereo: Pad, Drone, Noise, Rings, Clouds, Plaits, Verb, Delay. Ogni canale ha volume, Mute e Solo; le sei voci hanno anche Send A (al Verb) e Send B (al Delay). Le voci partono a −6 dB per lasciare spazio sul master.
+
+Le mandate partono già aperte dove la patch VCV aveva effetti dedicati: Rings e Clouds 0.35 al Verb (il Plateau), Plaits 0.4 al Delay; poi Pad 0.2 e Plaits 0.2 al Verb, Noise 0.15 al Delay.
+
+Il Solo vale anche per i ritorni: con una voce in solo, Verb e Delay tacciono, a meno di metterli in solo anch'essi.
 
 ## Controller
 
@@ -227,8 +272,8 @@ Ci sono quattro banchi (frecce < >). I nomi fissi sul display sono sempre veri, 
 |---|---|
 | Mixer | volume di Pad, Drone, Noise, Rings, Clouds, Plaits, Verb, Delay |
 | Voice | le 8 manopole della voce selezionata (i nomi veri sono nella riga Roto-Control della patch) |
-| Sends | Send A delle 6 voci, Verb Size, Verb Decay (questi due dalla fase 4) |
-| Engine | BPM, Step Div, Chord Div, Walk Rate, Walk Depth, Range, Comp (fase 4), Master |
+| Sends | Send A delle 6 voci, Verb Size, Verb Decay |
+| Engine | BPM, Step Div, Chord Div, Walk Rate, Walk Depth, Range, Comp, Master |
 
 - In tutti i banchi i pulsanti 1-8 selezionano Pad, Drone, Noise, Rings, Clouds, Plaits, Verb, Delay; il LED acceso segna la selezione.
 - Le manopole sono motorizzate: seguono anche i cambi fatti con il mouse o con il Launchpad.
@@ -256,9 +301,11 @@ Riga in alto: Play, Swap, BPM −, BPM +, Rack, Orbit.
 | `Cex_AutoGen_001.maxproj` | progetto Max |
 | `patchers/Cex_AutoGen_001.maxpat` | patch principale (generata) |
 | `patchers/ag_pad.gendsp`, `ag_drone.gendsp`, `ag_noise.gendsp` | voci in gen~ (generate da `code/ag_*.genexpr`) |
+| `patchers/ag_verb.gendsp`, `ag_delay.gendsp`, `ag_comp.gendsp` | effetti e compressore in gen~ |
 | `patchers/ag_mitest.maxpat` | prova di caricamento degli external vb.mi |
 | `code/ag_engine.js` | motore: clock, sequencer, insiemi di note, Marbles, Stages, random walk |
-| `code/ag_*.genexpr` | codice GenExpr delle voci Pad, Drone, Noise |
+| `code/ag_*.genexpr` | codice GenExpr di voci, effetti e compressore |
+| `code/ag_rec.js` | registrazione del master |
 | `code/ag_layout.js` | switch dei layout e manopole della voce selezionata |
 | `code/ag_mix.js` | logica di mute e solo |
 | `code/ag_orbit.js`, `code/ag_keys.js` | viste v8ui: anelli dei sequencer, tastiera delle note |
@@ -267,6 +314,7 @@ Riga in alto: Play, Swap, BPM −, BPM +, Rack, Orbit.
 | `other/genera_roto_setup.js` | genera `data/roto_setup.json` |
 | `data/wavetable_basic.wav` | wavetable estratta dalla patch VCV |
 | `media/` | screenshot dell'interfaccia |
+| `recordings/` | registrazioni del master (escluse da git) |
 | `Cex_AutoGen_001_PROGETTO.md` | decisioni, corrispondenze VCV → Max, diario |
 
 ### Rigenerare le patch
@@ -280,7 +328,7 @@ Le modifiche fatte a mano in Max si perdono alla rigenerazione.
 
 ## Limiti noti
 
-- Shelves (l'equalizzatore prima di Rings e Clouds), il secondo Plateau e il Delay dedicato a Plaits della patch VCV non sono ricostruiti. Passeranno per Verb e Delay generali nella fase 4.
+- Shelves (l'equalizzatore prima di Rings e Clouds) non è ricostruito. I due Plateau e il Delay dedicato a Plaits della patch VCV sono sostituiti da Verb e Delay generali, con le mandate già aperte.
 - Rings segue una nota fissa (manopola Note), come nella patch VCV, dove l'ingresso V/OCT di Rings non è collegato.
 
 ## Licenza

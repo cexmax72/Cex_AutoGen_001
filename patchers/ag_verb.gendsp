@@ -1,0 +1,164 @@
+{
+	"patcher": {
+		"fileversion": 1,
+		"appversion": {
+			"major": 9,
+			"minor": 0,
+			"revision": 0,
+			"architecture": "x64",
+			"modernui": 1
+		},
+		"classnamespace": "dsp.gen",
+		"rect": [
+			100,
+			100,
+			820,
+			800
+		],
+		"default_fontsize": 12,
+		"gridsize": [
+			15,
+			15
+		],
+		"boxes": [
+			{
+				"box": {
+					"id": "obj-1",
+					"maxclass": "codebox",
+					"code": "// ag_verb.genexpr - Cex_AutoGen_001, Verb (fase 4)\n// Plate di Dattorro (\"Effect Design, Part 1\", JAES 1997): predelay, filtro di banda, 4 allpass di\n// diffusione in ingresso, poi un \"tank\" a due rami incrociati con allpass modulati, damping e decay.\n// Ingressi: in1/in2 = mandata A stereo (sommata in mono, come nell'originale). Uscite: out1/out2.\n// Lunghezze dei ritardi in campioni a 29761 Hz, riscalate sulla samplerate e sulla manopola Size.\n\nParam size(0.7, min=0, max=1);          // grandezza della stanza (0.4x .. 1.6x le lunghezze originali)\nParam decay(0.6, min=0, max=0.99);      // tempo di decadimento\nParam predelay(20, min=0, max=250);     // ms\nParam damp(5000, min=500, max=16000);   // taglio del passa-basso nel tank (Hz)\nParam bandwidth(9000, min=500, max=18000); // passa-basso in ingresso (Hz)\nParam diffusion(0.7, min=0, max=1);     // quantità di diffusione in ingresso\nParam moddepth(0.5, min=0, max=1);         // modulazione degli allpass del tank\nParam width(1, min=0, max=1);           // larghezza stereo\n\nDelay pre(48000);\nDelay ap1(4000);\nDelay ap2(4000);\nDelay ap3(4000);\nDelay ap4(4000);\nDelay tA1(8000);\nDelay tA2(48000);\nDelay tA3(24000);\nDelay tA4(48000);\nDelay tB1(8000);\nDelay tB2(48000);\nDelay tB3(24000);\nDelay tB4(48000);\nHistory bw(0);\nHistory lpA(0);\nHistory lpB(0);\nHistory fbA(0);\nHistory fbB(0);\nHistory ph(0);\nHistory sz(0.7);\n\n// size smussata: cambiarla di colpo farebbe saltare i ritardi\nsz = sz + (size - sz) * 0.0005;\nk = samplerate / 29761 * (0.4 + 1.2 * sz);\ng1 = 0.75 * diffusion;\ng2 = 0.625 * diffusion;\n\n// ingresso: mono, predelay, filtro di banda\nx = (in1 + in2) * 0.5;\npre.write(x);\nxp = pre.read(predelay * samplerate * 0.001);\ncb = exp(-2 * pi * bandwidth / samplerate);\nbw = xp + (bw - xp) * cb;\n\n// 4 allpass di diffusione\nd = ap1.read(142 * k);\nv = bw - g1 * d;\nap1.write(v);\ny = d + g1 * v;\nd = ap2.read(107 * k);\nv = y - g1 * d;\nap2.write(v);\ny = d + g1 * v;\nd = ap3.read(379 * k);\nv = y - g2 * d;\nap3.write(v);\ny = d + g2 * v;\nd = ap4.read(277 * k);\nv = y - g2 * d;\nap4.write(v);\ndif = d + g2 * v;\n\n// LFO dei due allpass modulati (in quadratura, circa 1 Hz, escursione fino a 16 campioni a 29761 Hz)\nph = wrap(ph + 1 / samplerate, 0, 1);\nexc = moddepth * 16 * k;\nmA = sin(ph * 2 * pi) * exc;\nmB = cos(ph * 2 * pi) * exc;\ncd = exp(-2 * pi * damp / samplerate);\ndd2 = clamp(decay + 0.15, 0.25, 0.5);\n\n// ramo A: allpass modulato (decay diffusion 1, segno invertito), ritardo, damping, decay, allpass, ritardo\ninA = dif + fbB * decay;\nd = tA1.read(672 * k + mA);\nv = inA + 0.7 * d;\ntA1.write(v);\ny = d - 0.7 * v;\ntA2.write(y);\ny = tA2.read(4453 * k);\nlpA = y + (lpA - y) * cd;\ny = lpA * decay;\nd = tA3.read(1800 * k);\nv = y - dd2 * d;\ntA3.write(v);\ny = d + dd2 * v;\ntA4.write(y);\nfbA = tA4.read(3720 * k);\n\n// ramo B\ninB = dif + fbA * decay;\nd = tB1.read(908 * k + mB);\nv = inB + 0.7 * d;\ntB1.write(v);\ny = d - 0.7 * v;\ntB2.write(y);\ny = tB2.read(4217 * k);\nlpB = y + (lpB - y) * cd;\ny = lpB * decay;\nd = tB3.read(2656 * k);\nv = y - dd2 * d;\ntB3.write(v);\ny = d + dd2 * v;\ntB4.write(y);\nfbB = tB4.read(3163 * k);\n\n// prese d'uscita di Dattorro\nyL = tB2.read(266 * k) + tB2.read(2974 * k) - tB3.read(1913 * k) + tB4.read(1996 * k)\n\t- tA2.read(1990 * k) - tA3.read(187 * k) - tA4.read(1066 * k);\nyR = tA2.read(353 * k) + tA2.read(3627 * k) - tA3.read(1228 * k) + tA4.read(2673 * k)\n\t- tB2.read(2111 * k) - tB3.read(335 * k) - tB4.read(121 * k);\nyL = yL * 0.6;\nyR = yR * 0.6;\n\n// larghezza: mid/side\nm = (yL + yR) * 0.5;\ns = (yL - yR) * 0.5 * width;\nout1 = m + s;\nout2 = m - s;\n",
+					"fontface": 0,
+					"fontname": "<Monospaced>",
+					"fontsize": 12,
+					"numinlets": 2,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						""
+					],
+					"patching_rect": [
+						20,
+						60,
+						760,
+						640
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-2",
+					"maxclass": "newobj",
+					"text": "in 1",
+					"numinlets": 0,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						20,
+						20,
+						30,
+						22
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-in2",
+					"maxclass": "newobj",
+					"text": "in 2",
+					"numinlets": 0,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						140,
+						20,
+						30,
+						22
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-3",
+					"maxclass": "newobj",
+					"text": "out 1",
+					"numinlets": 1,
+					"numoutlets": 0,
+					"patching_rect": [
+						20,
+						720,
+						40,
+						22
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-4",
+					"maxclass": "newobj",
+					"text": "out 2",
+					"numinlets": 1,
+					"numoutlets": 0,
+					"patching_rect": [
+						140,
+						720,
+						40,
+						22
+					]
+				}
+			}
+		],
+		"lines": [
+			{
+				"patchline": {
+					"source": [
+						"obj-2",
+						0
+					],
+					"destination": [
+						"obj-1",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"source": [
+						"obj-in2",
+						0
+					],
+					"destination": [
+						"obj-1",
+						1
+					]
+				}
+			},
+			{
+				"patchline": {
+					"source": [
+						"obj-1",
+						0
+					],
+					"destination": [
+						"obj-3",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"source": [
+						"obj-1",
+						1
+					],
+					"destination": [
+						"obj-4",
+						0
+					]
+				}
+			}
+		]
+	}
+}

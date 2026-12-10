@@ -1,0 +1,28 @@
+// ag_comp.genexpr - Cex_AutoGen_001, compressore del master (fase 4)
+// Compressore stereo collegato (rilevatore sul massimo dei due canali) comandato da una sola manopola:
+// Comp 0 = spento; salendo scende la soglia (fino a -30 dB), sale il rapporto (fino a 6:1) e il guadagno
+// di compensazione. In fondo un limitatore morbido (tanh) sopra -1 dBFS evita la saturazione digitale.
+
+Param comp(0.3, min=0, max=1);
+
+History env(0);
+
+thr = -30 * comp;
+ratio = 1 + 5 * comp;
+makeup = -thr * (1 - 1 / ratio) * 0.5;
+
+lvl = max(abs(in1), abs(in2));
+// attacco 10 ms, rilascio 150 ms
+a = exp(-1 / (0.010 * samplerate));
+r = exp(-1 / (0.150 * samplerate));
+c = (lvl > env) ? a : r;
+env = lvl + (env - lvl) * c;
+
+db = atodb(max(env, 0.00001));
+over = max(db - thr, 0);
+gr = -over * (1 - 1 / ratio);
+g = dbtoa(gr + makeup);
+
+lim = 0.89;
+out1 = tanh(in1 * g / lim) * lim;
+out2 = tanh(in2 * g / lim) * lim;

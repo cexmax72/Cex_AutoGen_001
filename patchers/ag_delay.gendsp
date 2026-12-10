@@ -1,0 +1,164 @@
+{
+	"patcher": {
+		"fileversion": 1,
+		"appversion": {
+			"major": 9,
+			"minor": 0,
+			"revision": 0,
+			"architecture": "x64",
+			"modernui": 1
+		},
+		"classnamespace": "dsp.gen",
+		"rect": [
+			100,
+			100,
+			820,
+			800
+		],
+		"default_fontsize": 12,
+		"gridsize": [
+			15,
+			15
+		],
+		"boxes": [
+			{
+				"box": {
+					"id": "obj-1",
+					"maxclass": "codebox",
+					"code": "// ag_delay.genexpr - Cex_AutoGen_001, Delay (fase 4)\n// Delay stereo a tempo: il motore manda \"bpm\", la manopola Time sceglie la divisione.\n// Nel feedback: passa-basso (Tone), passa-alto (Low Cut), saturazione morbida (Drive) e incrocio ping-pong.\n// Ingressi: in1/in2 = mandata B stereo. Uscite: out1/out2 (solo segnale ritardato).\n\nParam bpm(114, min=20, max=300);\nParam time(3, min=0, max=6);            // 1/16, 1/8, 1/8 puntato, 1/4, 1/4 puntato, 1/2, 1 battuta\nParam feedback(0.45, min=0, max=0.95);\nParam tone(4000, min=300, max=16000);   // Hz\nParam lowcut(150, min=20, max=2000);    // Hz\nParam pingpong(0.7, min=0, max=1);\nParam offset(0, min=0, max=1);          // ritardo in più sul canale destro (fino a mezzo tempo)\nParam wow(0.2, min=0, max=1);           // modulazione lenta del tempo, stile nastro\nParam drive(0.3, min=0, max=1);\n\nDelay dL(samplerate * 4);\nDelay dR(samplerate * 4);\nHistory tS(0);\nHistory lpL(0);\nHistory lpR(0);\nHistory hpL(0);\nHistory hpR(0);\nHistory ph(0);\nHistory fL(0);\nHistory fR(0);\n\nbeats = selector(floor(time) + 1, 0.25, 0.5, 0.75, 1, 1.5, 2, 4);\ntarget = clamp(60 / bpm * beats * samplerate, 1, samplerate * 3.4);\n// tempo smussato: un cambio di BPM o di divisione scivola invece di saltare\ntS = tS + (target - tS) * 0.0002;\nph = wrap(ph + 0.35 / samplerate, 0, 1);\nw = sin(ph * 2 * pi) * wow * 0.002 * tS;\ntL = tS + w;\ntR = tS * (1 + offset * 0.5) - w;\n\n// ingresso + feedback (con ping-pong: il feedback di un canale va nell'altro)\nxL = in1 + mix(fL, fR, pingpong) * feedback;\nxR = in2 + mix(fR, fL, pingpong) * feedback;\ndL.write(xL);\ndR.write(xR);\nyL = dL.read(tL);\nyR = dR.read(tR);\n\n// filtri nel feedback\ncl = exp(-2 * pi * tone / samplerate);\nch = exp(-2 * pi * lowcut / samplerate);\nlpL = yL + (lpL - yL) * cl;\nlpR = yR + (lpR - yR) * cl;\nhpL = lpL + (hpL - lpL) * ch;\nhpR = lpR + (hpR - lpR) * ch;\ngL = lpL - hpL;\ngR = lpR - hpR;\n\n// saturazione morbida\nk = 1 + drive * 4;\nfL = tanh(gL * k) / k;\nfR = tanh(gR * k) / k;\n\nout1 = gL;\nout2 = gR;\n",
+					"fontface": 0,
+					"fontname": "<Monospaced>",
+					"fontsize": 12,
+					"numinlets": 2,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						""
+					],
+					"patching_rect": [
+						20,
+						60,
+						760,
+						640
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-2",
+					"maxclass": "newobj",
+					"text": "in 1",
+					"numinlets": 0,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						20,
+						20,
+						30,
+						22
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-in2",
+					"maxclass": "newobj",
+					"text": "in 2",
+					"numinlets": 0,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						140,
+						20,
+						30,
+						22
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-3",
+					"maxclass": "newobj",
+					"text": "out 1",
+					"numinlets": 1,
+					"numoutlets": 0,
+					"patching_rect": [
+						20,
+						720,
+						40,
+						22
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-4",
+					"maxclass": "newobj",
+					"text": "out 2",
+					"numinlets": 1,
+					"numoutlets": 0,
+					"patching_rect": [
+						140,
+						720,
+						40,
+						22
+					]
+				}
+			}
+		],
+		"lines": [
+			{
+				"patchline": {
+					"source": [
+						"obj-2",
+						0
+					],
+					"destination": [
+						"obj-1",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"source": [
+						"obj-in2",
+						0
+					],
+					"destination": [
+						"obj-1",
+						1
+					]
+				}
+			},
+			{
+				"patchline": {
+					"source": [
+						"obj-1",
+						0
+					],
+					"destination": [
+						"obj-3",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"source": [
+						"obj-1",
+						1
+					],
+					"destination": [
+						"obj-4",
+						0
+					]
+				}
+			}
+		]
+	}
+}

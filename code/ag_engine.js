@@ -159,7 +159,7 @@ function bang() {
 	tick++;
 }
 
-function sendTiming() { outlet(2, "interval", 60000 / bpmV / 4); }
+function sendTiming() { outlet(2, "interval", 60000 / bpmV / 4); outlet(0, "delay", "bpm", bpmV); }
 function play(v) {
 	playing = !!v;
 	if (playing) { reset(); }

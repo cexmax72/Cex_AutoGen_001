@@ -63,3 +63,12 @@ Valori dei passi (in volt, ±1 V = ±1 ottava), direzione e passo iniziale presi
 - Primo test: Max in crash all'accensione dell'audio. Causa: external letti dal disco di rete. Spostati nel package locale `vb.mi`: risolto.
 - Provato in Max 9.2.2: console senza errori, le sei voci suonano fino al master, CPU intorno al 5-6%.
 - README riscritto in modo più dettagliato, con stato del progetto e screenshot dei due layout (`media/ui_rack.jpg`, `media/ui_orbit.jpg`).
+
+### 10/12/2026 — fase 4
+
+- **Verb**: plate di Dattorro in gen~ (`ag_verb.genexpr`), lunghezze originali a 29761 Hz riscalate su samplerate e Size; nomi `mod` e `diff` evitati perché sono operatori di gen. Sostituisce i due Plateau (mandata A aperta su Rings e Clouds).
+- **Delay**: stereo a tempo in gen~ (`ag_delay.genexpr`); il motore manda `delay bpm` a ogni cambio di tempo. Sostituisce il Delay dedicato a Plaits (mandata B aperta su Plaits).
+- **Comp**: compressore stereo collegato in gen~ (`ag_comp.genexpr`) con una sola manopola, più limitatore morbido a −1 dBFS.
+- **Rec**: `ag_rec.js` + `sfrecord~ 2`, file in `recordings/` (WAV 24 bit, esclusi da git).
+- Roto-Control: Verb Size e Verb Decay del banco Sends puntano alle manopole 1 e 2 del Verb (`p_verb_1`, `p_verb_2`).
+- Provato in Max 9.2.2: console senza errori, CPU 7-8%, registrazione di prova di 6 s con picco −7,7 dBFS. Screenshot aggiornati.

@@ -5,3 +5,5 @@ desktop.ini
 externals/*.mxe64
 # file di aiuto dei port vb.mi (si copiano da vb.mi-dev/help, vedi README)
 help/
+# registrazioni del master (pulsante Rec)
+recordings/*.wav

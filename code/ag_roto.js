@@ -49,7 +49,7 @@ function focus() {
 function knobNames(pg) {
 	if (pg === 0) return CH.map(c => "vol_" + c);
 	if (pg === 1) { const c = CH[focus()]; return [1, 2, 3, 4, 5, 6, 7, 8].map(k => "p_" + c + "_" + k); }
-	if (pg === 2) return CH.slice(0, 6).map(c => "sa_" + c).concat(["verb_size", "verb_decay"]);
+	if (pg === 2) return CH.slice(0, 6).map(c => "sa_" + c).concat(["p_verb_1", "p_verb_2"]);
 	return ["bpm", "stepdiv", "chorddiv", "walkrate", "walkdepth", "range", "comp", "vol_master"];
 }
 

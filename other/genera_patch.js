@@ -22,10 +22,11 @@ function io(text) {
 		'line~': [2, 2, [S, 'bang']], '*~': [2, 1, [S]], 'send~': [1, 0], 'receive~': [1, 1, [S]],
 		'gen~': [1, 2, [S, S]], 'dac~': [2, 0], 'thispatcher': [1, 2],
 		'vb.mi.rngs~': [8, 2, [S, S]], 'vb.mi.clds~': [10, 2, [S, S]], 'vb.mi.plts~': [8, 3, [S, S, '']],
+		'sfrecord~': [2, 1, ['signal']],
 		'vb.mi.mrbls~': [6, 7, [S, S, S, S, S, S, '']]
 	};
 	if (c === 'v8') {
-		const n = { ag_engine: [1, 3], ag_layout: [1, 0], ag_mix: [1, 1], ag_roto: [2, 3], ag_launchpad: [2, 2] };
+		const n = { ag_engine: [1, 3], ag_layout: [1, 0], ag_mix: [1, 1], ag_roto: [2, 3], ag_launchpad: [2, 2], ag_rec: [1, 2] };
 		for (const k in n) if (text.includes(k)) return [n[k][0], n[k][1], new Array(n[k][1]).fill('')];
 		throw new Error('v8 sconosciuto: ' + text);
 	}
@@ -290,8 +291,25 @@ VOICE_PARAMS.plaits = [
 	F('decay', 'Decay', 0.5), F('lpg_colour', 'Colour', 0.5),
 	['p_oct', 'Octave', -2, 2, -1, {}, 'eng'], F('p_bias', 'Bias', 0.5, 'eng')
 ];
+VOICE_PARAMS.verb = [
+	F('size', 'Size', 0.7), ['decay', 'Decay', 0, 0.99, 0.6, { float: true }, 'gen'],
+	['predelay', 'Predelay', 0, 250, 20, { float: true, unit: 2 }, 'gen'],
+	['damp', 'Damping', 500, 16000, 5000, { float: true, unit: 3, exp: 3 }, 'gen'],
+	['bandwidth', 'Tone', 500, 18000, 9000, { float: true, unit: 3, exp: 3 }, 'gen'],
+	F('diffusion', 'Diffusion', 0.7), F('moddepth', 'Mod', 0.5), F('width', 'Width', 1)
+];
+VOICE_PARAMS.delay = [
+	['time', 'Time', 0, 6, 3, { enum: ['1/16', '1/8', '1/8 dot', '1/4', '1/4 dot', '1/2', '1 bar'] }, 'gen'],
+	['feedback', 'Feedback', 0, 0.95, 0.45, { float: true }, 'gen'],
+	['tone', 'Tone', 300, 16000, 4000, { float: true, unit: 3, exp: 3 }, 'gen'],
+	['lowcut', 'Low Cut', 20, 2000, 150, { float: true, unit: 3, exp: 3 }, 'gen'],
+	F('pingpong', 'Ping-Pong', 0.7), F('offset', 'Offset', 0), F('wow', 'Wow', 0.2), F('drive', 'Drive', 0.3)
+];
+// mandate iniziali (al posto del Plateau e del Delay dedicati della patch VCV)
+const SEND_INIT = { sa_pad: 0.2, sa_rings: 0.35, sa_clouds: 0.35, sa_plaits: 0.2, sb_plaits: 0.4, sb_noise: 0.15 };
 // voci già costruite: canale -> gen~ (gli altri canali per ora sono muti)
-const VOICE_GEN = { pad: 'ag_pad', drone: 'ag_drone', noise: 'ag_noise' };
+const VOICE_GEN = { pad: 'ag_pad', drone: 'ag_drone', noise: 'ag_noise', verb: 'ag_verb', delay: 'ag_delay' };
+const GEN_IN2 = ['ag_verb', 'ag_delay', 'ag_comp'];   // gen~ con ingresso audio stereo
 const VB = ['rings', 'clouds', 'plaits'];   // voci con i port vb.mi (fase 3)
 const HINTS = {
 	play: 'Start / stop the generative engine (Launchpad: top row, button 1)',
@@ -311,6 +329,8 @@ const HINTS = {
 	solo: 'Solo (Launchpad: row 7)',
 	sa: 'Send A to Verb (Roto-Control Sends bank)',
 	sb: 'Send B to Delay',
+	comp: 'Master compressor: 0 = off; higher = lower threshold, higher ratio, more make-up (Roto-Control Engine bank, knob 7)',
+	rec: 'Record the master to recordings/AutoGen_<date>_<time>.wav (24 bit); click again to stop',
 	rotopage: 'Roto-Control bank, chosen with the arrows < > on the Roto-Control',
 	rotolabels: 'Knobs 1-8 of the Roto-Control on the current bank (the Roto-Control display shows fixed names)',
 	lpinit: 'Launchpad Mini MK3 (port MIDIIN2/MIDIOUT2): press init after reconnecting it'
@@ -341,7 +361,7 @@ function writeLayoutTable() {
 }
 
 // ---------- gen~ ----------
-function gendsp(name, nout) {
+function gendsp(name, nout, nin = 1) {
 	const code = fs.readFileSync(path.resolve(__dirname, '..', 'code', name + '.genexpr'), 'utf8');
 	const boxes = [
 		{ box: { id: 'obj-1', maxclass: 'codebox', code, fontface: 0, fontname: '<Monospaced>', fontsize: 12.0,
@@ -350,6 +370,12 @@ function gendsp(name, nout) {
 			patching_rect: [20, 20, 30, 22] } }
 	];
 	const lines = [{ patchline: { source: ['obj-2', 0], destination: ['obj-1', 0] } }];
+	boxes[0].box.numinlets = nin;
+	for (let i = 1; i < nin; i++) {
+		boxes.push({ box: { id: 'obj-in' + (i + 1), maxclass: 'newobj', text: 'in ' + (i + 1), numinlets: 0, numoutlets: 1, outlettype: [''],
+			patching_rect: [20 + i * 120, 20, 30, 22] } });
+		lines.push({ patchline: { source: ['obj-in' + (i + 1), 0], destination: ['obj-1', i] } });
+	}
 	for (let o = 0; o < nout; o++) {
 		boxes.push({ box: { id: 'obj-' + (3 + o), maxclass: 'newobj', text: 'out ' + (o + 1), numinlets: 1, numoutlets: 0,
 			patching_rect: [20 + o * 120, 720, 40, 22] } });
@@ -431,8 +457,14 @@ function main() {
 	Object.entries(VOICE_GEN).forEach(([c, g], j) => {
 		gens[c] = P.obj('gen~ ' + g, 900 + j * 100, 260);
 		P.link(vr, j, gens[c], 0);
+		if (GEN_IN2.includes(g)) P.boxes.find(b => b.box.id === gens[c]).box.numinlets = 2;
 	});
 	const NG = Object.keys(VOICE_GEN).length;
+	// ritorni degli effetti: mandata A -> Verb, mandata B -> Delay
+	[['auxa', 'verb'], ['auxb', 'delay']].forEach(([bus, c], j) => {
+		const rL = P.obj('receive~ ag_' + bus + '_L', 1300 + j * 240, 200), rR = P.obj('receive~ ag_' + bus + '_R', 1420 + j * 240, 200);
+		P.link(rL, 0, gens[c], 0); P.link(rR, 0, gens[c], 1);
+	});
 	const vin = {}, vout = {};          // ingresso dei messaggi e uscite stereo delle voci vb.mi
 	const padL = gens.pad, lb3 = P.obj('loadbang', 1600, 20);
 	const init = (text, x, y, to, inl = 0) => { const m = P.msg(text, x, y); P.link(lb3, 0, m, 0); P.link(m, 0, to, inl); };
@@ -525,7 +557,7 @@ function main() {
 		if (vout[c]) { P.link(vout[c][0], vout[c][1], g, 0); P.link(vout[c][2], vout[c][3], g, 1); }
 		if (!isVoice) return;
 		[['sa', 'Send A', 'auxa'], ['sb', 'Send B', 'auxb']].forEach(([n, s, bus], j) => {
-			const d = P.hint(P.dial(n + '_' + c, s, 0, 1, x + j * 50, y - 60, undefined, { float: true, init: 0 }), HINTS[n]);
+			const d = P.hint(P.dial(n + '_' + c, s, 0, 1, x + j * 50, y - 60, undefined, { float: true, init: SEND_INIT[n + '_' + c] || 0 }), HINTS[n]);
 			L(P, d, [xa + 4 + j * 48, 124, 44, 48], null);
 			const sL = P.obj('*~', x + j * 60, y + 390), sR = P.obj('*~', x + 30 + j * 60, y + 390);
 			P.link(mL, 0, sL, 0); P.link(mR, 0, sR, 0); P.link(d, 0, sL, 1); P.link(d, 0, sR, 1);
@@ -538,9 +570,20 @@ function main() {
 	L(P, P.comment('Master', 1300, 1340, 66, undefined, { textcolor: GREY }), [904, 98, 60, 20], [910, 244, 66, 18]);
 	const rL = P.obj('receive~ ag_bus_L', 1300, 820), rR = P.obj('receive~ ag_bus_R', 1420, 820);
 	const mg = P.hint(P.vgain('vol_master', 'Master', 1300, 860, undefined, -6), 'Master volume (Roto-Control Engine bank, knob 8)');
-	L(P, mg, [910, 126, 44, 238], [921, 262, 44, 100]);
-	P.link(rL, 0, mg, 0); P.link(rR, 0, mg, 1);
+	L(P, mg, [940, 126, 44, 238], [921, 262, 44, 100]);
+	// compressore del master (gen~), poi volume, uscita e registrazione
+	const cg = P.obj('gen~ ag_comp', 1300, 840);
+	P.boxes.find(b => b.box.id === cg).box.numinlets = 2;
+	P.link(rL, 0, cg, 0); P.link(rR, 0, cg, 1);
+	P.link(cg, 0, mg, 0); P.link(cg, 1, mg, 1);
 	P.link(mg, 0, dac, 0); P.link(mg, 1, dac, 1);
+	const cdial = P.hint(P.dial('comp', 'Comp', 0, 1, 1460, 840, undefined, { float: true, init: 0.3 }), HINTS.comp);
+	L(P, cdial, [880, 126, 44, 48], [530, 184, 44, 48]);
+	pre('comp', 1460, 900, cdial, cg);
+	const rec = both(P.hint(P.ltext('rec', 'Rec', [1600, 840, 40, 20], undefined, [0.85, 0.3, 0.2, 1]), HINTS.rec), [762, 10, 50, 20]);
+	const rs = P.obj('v8 ag_rec.js', 1600, 870), sf = P.obj('sfrecord~ 2', 1600, 940);
+	P.link(rec, 0, rs, 0); P.link(rs, 0, sf, 0); P.link(mg, 0, sf, 0); P.link(mg, 1, sf, 1);
+	const rname = P.comment('', 1700, 900, 300); P.link(rs, 1, rname, 0);
 	// pannelli del layout B
 	L(P, P.panel([1500, 1220, 100, 100]), null, [345, 124, 650, 116]);
 	L(P, P.panel([1500, 1340, 100, 100]), null, [345, 240, 650, 130]);
@@ -576,7 +619,7 @@ function main() {
 	P.save('Cex_AutoGen_001.maxpat');
 }
 
-Object.values(VOICE_GEN).forEach(g => gendsp(g, 2));
+Object.values(VOICE_GEN).concat('ag_comp').forEach(g => gendsp(g, 2, GEN_IN2.includes(g) ? 2 : 1));
 mitest();
 main();
 writeLayoutTable();

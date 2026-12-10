@@ -1,0 +1,60 @@
+// ag_delay.genexpr - Cex_AutoGen_001, Delay (fase 4)
+// Delay stereo a tempo: il motore manda "bpm", la manopola Time sceglie la divisione.
+// Nel feedback: passa-basso (Tone), passa-alto (Low Cut), saturazione morbida (Drive) e incrocio ping-pong.
+// Ingressi: in1/in2 = mandata B stereo. Uscite: out1/out2 (solo segnale ritardato).
+
+Param bpm(114, min=20, max=300);
+Param time(3, min=0, max=6);            // 1/16, 1/8, 1/8 puntato, 1/4, 1/4 puntato, 1/2, 1 battuta
+Param feedback(0.45, min=0, max=0.95);
+Param tone(4000, min=300, max=16000);   // Hz
+Param lowcut(150, min=20, max=2000);    // Hz
+Param pingpong(0.7, min=0, max=1);
+Param offset(0, min=0, max=1);          // ritardo in più sul canale destro (fino a mezzo tempo)
+Param wow(0.2, min=0, max=1);           // modulazione lenta del tempo, stile nastro
+Param drive(0.3, min=0, max=1);
+
+Delay dL(samplerate * 4);
+Delay dR(samplerate * 4);
+History tS(0);
+History lpL(0);
+History lpR(0);
+History hpL(0);
+History hpR(0);
+History ph(0);
+History fL(0);
+History fR(0);
+
+beats = selector(floor(time) + 1, 0.25, 0.5, 0.75, 1, 1.5, 2, 4);
+target = clamp(60 / bpm * beats * samplerate, 1, samplerate * 3.4);
+// tempo smussato: un cambio di BPM o di divisione scivola invece di saltare
+tS = tS + (target - tS) * 0.0002;
+ph = wrap(ph + 0.35 / samplerate, 0, 1);
+w = sin(ph * 2 * pi) * wow * 0.002 * tS;
+tL = tS + w;
+tR = tS * (1 + offset * 0.5) - w;
+
+// ingresso + feedback (con ping-pong: il feedback di un canale va nell'altro)
+xL = in1 + mix(fL, fR, pingpong) * feedback;
+xR = in2 + mix(fR, fL, pingpong) * feedback;
+dL.write(xL);
+dR.write(xR);
+yL = dL.read(tL);
+yR = dR.read(tR);
+
+// filtri nel feedback
+cl = exp(-2 * pi * tone / samplerate);
+ch = exp(-2 * pi * lowcut / samplerate);
+lpL = yL + (lpL - yL) * cl;
+lpR = yR + (lpR - yR) * cl;
+hpL = lpL + (hpL - lpL) * ch;
+hpR = lpR + (hpR - lpR) * ch;
+gL = lpL - hpL;
+gR = lpR - hpR;
+
+// saturazione morbida
+k = 1 + drive * 4;
+fL = tanh(gL * k) / k;
+fR = tanh(gR * k) / k;
+
+out1 = gL;
+out2 = gR;

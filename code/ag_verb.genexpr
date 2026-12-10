@@ -1,0 +1,122 @@
+// ag_verb.genexpr - Cex_AutoGen_001, Verb (fase 4)
+// Plate di Dattorro ("Effect Design, Part 1", JAES 1997): predelay, filtro di banda, 4 allpass di
+// diffusione in ingresso, poi un "tank" a due rami incrociati con allpass modulati, damping e decay.
+// Ingressi: in1/in2 = mandata A stereo (sommata in mono, come nell'originale). Uscite: out1/out2.
+// Lunghezze dei ritardi in campioni a 29761 Hz, riscalate sulla samplerate e sulla manopola Size.
+
+Param size(0.7, min=0, max=1);          // grandezza della stanza (0.4x .. 1.6x le lunghezze originali)
+Param decay(0.6, min=0, max=0.99);      // tempo di decadimento
+Param predelay(20, min=0, max=250);     // ms
+Param damp(5000, min=500, max=16000);   // taglio del passa-basso nel tank (Hz)
+Param bandwidth(9000, min=500, max=18000); // passa-basso in ingresso (Hz)
+Param diffusion(0.7, min=0, max=1);     // quantità di diffusione in ingresso
+Param moddepth(0.5, min=0, max=1);         // modulazione degli allpass del tank
+Param width(1, min=0, max=1);           // larghezza stereo
+
+Delay pre(48000);
+Delay ap1(4000);
+Delay ap2(4000);
+Delay ap3(4000);
+Delay ap4(4000);
+Delay tA1(8000);
+Delay tA2(48000);
+Delay tA3(24000);
+Delay tA4(48000);
+Delay tB1(8000);
+Delay tB2(48000);
+Delay tB3(24000);
+Delay tB4(48000);
+History bw(0);
+History lpA(0);
+History lpB(0);
+History fbA(0);
+History fbB(0);
+History ph(0);
+History sz(0.7);
+
+// size smussata: cambiarla di colpo farebbe saltare i ritardi
+sz = sz + (size - sz) * 0.0005;
+k = samplerate / 29761 * (0.4 + 1.2 * sz);
+g1 = 0.75 * diffusion;
+g2 = 0.625 * diffusion;
+
+// ingresso: mono, predelay, filtro di banda
+x = (in1 + in2) * 0.5;
+pre.write(x);
+xp = pre.read(predelay * samplerate * 0.001);
+cb = exp(-2 * pi * bandwidth / samplerate);
+bw = xp + (bw - xp) * cb;
+
+// 4 allpass di diffusione
+d = ap1.read(142 * k);
+v = bw - g1 * d;
+ap1.write(v);
+y = d + g1 * v;
+d = ap2.read(107 * k);
+v = y - g1 * d;
+ap2.write(v);
+y = d + g1 * v;
+d = ap3.read(379 * k);
+v = y - g2 * d;
+ap3.write(v);
+y = d + g2 * v;
+d = ap4.read(277 * k);
+v = y - g2 * d;
+ap4.write(v);
+dif = d + g2 * v;
+
+// LFO dei due allpass modulati (in quadratura, circa 1 Hz, escursione fino a 16 campioni a 29761 Hz)
+ph = wrap(ph + 1 / samplerate, 0, 1);
+exc = moddepth * 16 * k;
+mA = sin(ph * 2 * pi) * exc;
+mB = cos(ph * 2 * pi) * exc;
+cd = exp(-2 * pi * damp / samplerate);
+dd2 = clamp(decay + 0.15, 0.25, 0.5);
+
+// ramo A: allpass modulato (decay diffusion 1, segno invertito), ritardo, damping, decay, allpass, ritardo
+inA = dif + fbB * decay;
+d = tA1.read(672 * k + mA);
+v = inA + 0.7 * d;
+tA1.write(v);
+y = d - 0.7 * v;
+tA2.write(y);
+y = tA2.read(4453 * k);
+lpA = y + (lpA - y) * cd;
+y = lpA * decay;
+d = tA3.read(1800 * k);
+v = y - dd2 * d;
+tA3.write(v);
+y = d + dd2 * v;
+tA4.write(y);
+fbA = tA4.read(3720 * k);
+
+// ramo B
+inB = dif + fbA * decay;
+d = tB1.read(908 * k + mB);
+v = inB + 0.7 * d;
+tB1.write(v);
+y = d - 0.7 * v;
+tB2.write(y);
+y = tB2.read(4217 * k);
+lpB = y + (lpB - y) * cd;
+y = lpB * decay;
+d = tB3.read(2656 * k);
+v = y - dd2 * d;
+tB3.write(v);
+y = d + dd2 * v;
+tB4.write(y);
+fbB = tB4.read(3163 * k);
+
+// prese d'uscita di Dattorro
+yL = tB2.read(266 * k) + tB2.read(2974 * k) - tB3.read(1913 * k) + tB4.read(1996 * k)
+	- tA2.read(1990 * k) - tA3.read(187 * k) - tA4.read(1066 * k);
+yR = tA2.read(353 * k) + tA2.read(3627 * k) - tA3.read(1228 * k) + tA4.read(2673 * k)
+	- tB2.read(2111 * k) - tB3.read(335 * k) - tB4.read(121 * k);
+yL = yL * 0.6;
+yR = yR * 0.6;
+
+// larghezza: mid/side
+m = (yL + yR) * 0.5;
+s = (yL - yR) * 0.5 * width;
+out1 = m + s;
+out2 = m - s;
