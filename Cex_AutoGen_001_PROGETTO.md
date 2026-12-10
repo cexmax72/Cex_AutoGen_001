@@ -72,3 +72,4 @@ Valori dei passi (in volt, ±1 V = ±1 ottava), direzione e passo iniziale presi
 - **Rec**: `ag_rec.js` + `sfrecord~ 2`, file in `recordings/` (WAV 24 bit, esclusi da git).
 - Roto-Control: Verb Size e Verb Decay del banco Sends puntano alle manopole 1 e 2 del Verb (`p_verb_1`, `p_verb_2`).
 - Provato in Max 9.2.2: console senza errori, CPU 7-8%, registrazione di prova di 6 s con picco −7,7 dBFS. Screenshot aggiornati.
+- Prova dei controller con l'hardware collegato: Launchpad (LED dopo init, Play, selezione voce, mute, cambio layout) e Roto-Control (display, banchi Mixer e Voice, pulsanti, manopole motorizzate) tutto ok, nessuna correzione.

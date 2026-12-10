@@ -21,7 +21,7 @@ Cosa funziona oggi:
 
 - Tutte e sei le voci, il Verb e il Delay suonano fino al master. La console di Max non dà errori e la CPU è intorno al 7-8% (Max 9.2.2, Windows 11).
 - Il pulsante **Rec** registra il master: provato, il file è un WAV stereo a 24 bit.
-- Il codice dei controller c'è, ma Launchpad e Roto-Control non sono ancora stati provati con l'hardware collegato.
+- Launchpad Mini MK3 e Roto-Control provati con l'hardware collegato (10/12/2026): griglia e LED, Play, selezione voce, mute, cambio layout, display del Roto-Control, manopole dei banchi Mixer e Voice, pulsanti, manopole motorizzate che seguono il mouse.
 
 ## Come funziona
 
